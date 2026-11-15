@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RememberMe</string>
+    <string name="title_activity_main">RememberMe</string>
+    <string name="package_name">com.familiarplace.app</string>
+    <string name="custom_url_scheme">com.familiarplace.app</string>
+    <string name="lock_watch_description">When someone types the wrong PIN 4 times in a row on this phone\'s lock screen, RememberMe opens its help screen over the lock screen. RememberMe never sees what was typed.</string>
+</resources>

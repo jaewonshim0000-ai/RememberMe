@@ -1,0 +1,10 @@
+node_modules
+dist
+*.log
+.DS_Store
+coverage
+.cert
+.env
+.env.android
+# Built app: has the chat access code from .env.android built in
+*.apk
