@@ -12,6 +12,7 @@
     "server": "node --env-file-if-exists=.env server/index.ts",
     "android:sync": "npm run typecheck && vite build --mode android && cap sync android",
     "android:build": "npm run android:sync && cd android && set JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/Users/Public&& .\\gradlew.bat assembleDebug",
+    "android:release": "npm run typecheck && npm test && vite build --mode release && cap sync android && cd android && set JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:/Users/Public&& .\\gradlew.bat bundleRelease",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc -p server/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest"

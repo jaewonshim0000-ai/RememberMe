@@ -5,6 +5,7 @@ import { useNav } from '../../app/nav';
 import { TileGrid } from '../../components/TileGrid';
 import { Photo } from '../../components/Photo';
 import { BrandMark, Heading, Notice, Screen, TopBar } from '../../components/ui';
+import { CHAT_IN_BUILD } from '../../lib/assistant';
 import { formatClock, formatDate, formatTime, nextUp, partOfDay, todayEntries, type TodayEntry } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { PhotoRef } from '../../lib/types';
@@ -192,7 +193,7 @@ export function Today() {
           thumb={<img className="wide-tile-img" src={`${base}demo/cat.svg`} alt="" />}
           onClick={() => navigate('/game')}
         />
-        {data.assistant.enabled ? (
+        {CHAT_IN_BUILD && data.assistant.enabled ? (
           <WideTile
             kind="chat"
             label="Have a chat"

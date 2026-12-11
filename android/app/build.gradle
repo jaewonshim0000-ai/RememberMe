@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// Release signing: android/keystore.properties (git ignores it). See docs/PUBLISHING.md.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+
 android {
     namespace = "com.familiarplace.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,10 +21,34 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    signingConfigs {
         release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            manifestPlaceholders['usesCleartextTraffic'] = 'true'
+        }
+        release {
+            manifestPlaceholders['usesCleartextTraffic'] = 'false'
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+// Without a key, Android's own error here is a bare NullPointerException.
+tasks.matching { it.name == 'signReleaseBundle' }.configureEach {
+    doFirst {
+        if (!keystorePropertiesFile.exists()) {
+            throw new GradleException("No android/keystore.properties, so the release can't be signed. See docs/PUBLISHING.md.")
         }
     }
 }

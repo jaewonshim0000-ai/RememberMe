@@ -1,4 +1,5 @@
 import type { AppData, FeelBetter, MoodNote, ToolId, ToolUse, Wellbeing } from './types';
+import { CHAT_IN_BUILD } from './assistant';
 import { defaultAssistant } from './defaults';
 
 /**
@@ -314,7 +315,8 @@ export function sampleWellbeing(now: number): Wellbeing {
         [['memories'], 2],
         [['routine'], 1],
         [['game'], recent ? 3 : 0.3],
-        [['chat'], recent ? 2 : 0.5],
+        // Store builds have no Have a chat, so their sample history never mentions it.
+        [['chat'], CHAT_IN_BUILD ? (recent ? 2 : 0.5) : 0],
         [[], 2],
       ]);
       tools.forEach((tool, i) => uses.push({ at: at - (12 - i * 4) * 60_000, tool }));

@@ -4,7 +4,7 @@ import { useNav } from '../../app/nav';
 import { HBarChart, LineChart } from '../../components/charts';
 import { ConfirmDialog } from '../../components/Modal';
 import { Button, Card, Notice } from '../../components/ui';
-import { AssistantError, ASSISTANT_ERRORS, requestSummary } from '../../lib/assistant';
+import { AssistantError, ASSISTANT_ERRORS, CHAT_IN_BUILD, requestSummary } from '../../lib/assistant';
 import { emptyWellbeing } from '../../lib/defaults';
 import { useStore } from '../../lib/store';
 import { helpedMost, helpLabel, ON_THEIR_OWN, summaryPayload, TOOL_LABELS, weekly } from '../../lib/wellbeing';
@@ -40,7 +40,7 @@ export function SetupInsights() {
     ...weeks.top.map((t) => ({ name: TOOL_LABELS[t], values: weeks.buckets.map((b) => b.byTool[t] ?? 0) })),
   ];
   const notes = [...w.moodNotes].reverse().slice(0, 20);
-  const chatReady = data.assistant.enabled;
+  const chatReady = CHAT_IN_BUILD && data.assistant.enabled;
 
   const summarise = async () => {
     setSummarising(true);
@@ -111,47 +111,51 @@ export function SetupInsights() {
         </>
       )}
 
-      <Card>
-        <h2 className="card-title">Mood notes from chats</h2>
-        {notes.length ? (
-          <ul className="mood-notes">
-            {notes.map((n) => (
-              <li key={n.id} className={`mood-note${n.checkIn ? ' is-check-in' : ''}`}>
-                <p className="mood-note-when">
-                  {when(n.at)}
-                  {n.checkIn ? <span className="mood-note-flag">Worth checking in</span> : null}
-                </p>
-                <p>{n.note}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">
-            {chatReady
-              ? 'After each chat, Claude writes a short note about how they seemed. None yet.'
-              : 'Turn on Have a chat to get a short mood note after each chat.'}
-          </p>
-        )}
-      </Card>
-
-      {w.summary ? (
-        <Card>
-          <h2 className="card-title">Summary from Claude</h2>
-          <p className="insight-summary">{w.summary.text}</p>
-          <p className="muted small">Written {when(w.summary.at)}. Patterns only, not medical advice.</p>
-          {summaryError ? <Notice tone="warn">{summaryError}</Notice> : null}
-          {askButton}
-        </Card>
-      ) : (
+      {CHAT_IN_BUILD ? (
         <>
-          <p className="muted small">
-            Claude can look over the last 8 weeks (the times, the tools used and the mood notes, nothing else) and point out
-            patterns, such as a time of day that is often harder.
-          </p>
-          {summaryError ? <Notice tone="warn">{summaryError}</Notice> : null}
-          {askButton}
+          <Card>
+            <h2 className="card-title">Mood notes from chats</h2>
+            {notes.length ? (
+              <ul className="mood-notes">
+                {notes.map((n) => (
+                  <li key={n.id} className={`mood-note${n.checkIn ? ' is-check-in' : ''}`}>
+                    <p className="mood-note-when">
+                      {when(n.at)}
+                      {n.checkIn ? <span className="mood-note-flag">Worth checking in</span> : null}
+                    </p>
+                    <p>{n.note}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">
+                {chatReady
+                  ? 'After each chat, Claude writes a short note about how they seemed. None yet.'
+                  : 'Turn on Have a chat to get a short mood note after each chat.'}
+              </p>
+            )}
+          </Card>
+
+          {w.summary ? (
+            <Card>
+              <h2 className="card-title">Summary from Claude</h2>
+              <p className="insight-summary">{w.summary.text}</p>
+              <p className="muted small">Written {when(w.summary.at)}. Patterns only, not medical advice.</p>
+              {summaryError ? <Notice tone="warn">{summaryError}</Notice> : null}
+              {askButton}
+            </Card>
+          ) : (
+            <>
+              <p className="muted small">
+                Claude can look over the last 8 weeks (the times, the tools used and the mood notes, nothing else) and point out
+                patterns, such as a time of day that is often harder.
+              </p>
+              {summaryError ? <Notice tone="warn">{summaryError}</Notice> : null}
+              {askButton}
+            </>
+          )}
         </>
-      )}
+      ) : null}
 
       {w.wins.length || w.uses.length || w.moodNotes.length ? (
         <Button variant="quiet" size="md" onClick={() => setConfirmClear(true)}>

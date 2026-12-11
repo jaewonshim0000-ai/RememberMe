@@ -1,6 +1,8 @@
 package com.familiarplace.app;
 
 import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -9,7 +11,24 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LockHelpPlugin.class);
         super.onCreate(savedInstanceState);
+        backGoesBackAPage(this, () -> moveTaskToBack(true));
         // Make sure "Tap for help" is on the lock screen whenever it should be.
         if (LockHelpNotifier.isEnabled(this)) LockHelpNotifier.post(this);
+    }
+
+    /**
+     * Android's back gesture goes back a page, as people expect, instead of leaving
+     * RememberMe from any screen. The web app's router still decides what may show,
+     * so going back while locked can only reach the help screens.
+     */
+    static void backGoesBackAPage(BridgeActivity activity, Runnable atFirstPage) {
+        activity.getOnBackPressedDispatcher().addCallback(activity, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView web = activity.getBridge().getWebView();
+                if (web.canGoBack()) web.goBack();
+                else atFirstPage.run();
+            }
+        });
     }
 }

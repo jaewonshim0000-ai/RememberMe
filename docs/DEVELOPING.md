@@ -69,6 +69,8 @@ Data on the phone is separate from the computer's. Set up again there, or restor
 
 The Android app is the same app packaged with [Capacitor](https://capacitorjs.com), plus native Java in `android/app/src/main/java/com/familiarplace/app/` for lock-screen help.
 
+To publish it on Google Play, see [PUBLISHING.md](PUBLISHING.md).
+
 Building needs JDK 21 and the Android SDK, with its path in `android/local.properties` (`sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`; this file is git-ignored). Then run:
 
 ```bash

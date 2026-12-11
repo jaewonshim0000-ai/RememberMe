@@ -6,6 +6,7 @@ import { ConfirmDialog, Modal } from '../../components/Modal';
 import { RestoreDialog } from '../../components/RestoreDialog';
 import { Switch } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
+import { CHAT_IN_BUILD } from '../../lib/assistant';
 import { isStoragePersisted } from '../../lib/db';
 import { lockHelpAvailable } from '../../lib/lockHelp';
 import { hashPin } from '../../lib/pin';
@@ -17,6 +18,9 @@ import type { Prefs, Security, TextSize } from '../../lib/types';
 import { SetupPage } from './common';
 import { PhoneLockWatchSetting } from './PhoneLockWatchSetting';
 import { SaveBackupDialog } from './SaveBackupDialog';
+
+// The same address goes in the Play Console's privacy policy field.
+const PRIVACY_POLICY_URL = 'https://github.com/jaewonshim0000-ai/RememberMe/blob/main/PRIVACY.md';
 
 const SIZES: Array<{ id: TextSize; label: string }> = [
   { id: 'standard', label: 'Standard' },
@@ -172,13 +176,18 @@ export function SetupSettings() {
           {persistent
             ? 'Everything is kept on this device only. Nothing is uploaded, and nothing is sent automatically.'
             : 'This browser is not letting the app save. Changes last until the page is closed. Nothing is uploaded.'}
-          {data.assistant.enabled
+          {CHAT_IN_BUILD && data.assistant.enabled
             ? " The one exception is Have a chat: what's said in a chat goes to your server and to Anthropic to write the replies."
             : ''}
         </p>
         {persistent && !kept ? (
           <p>This browser may clear RememberMe's data if the phone runs low on space. Keep a recent backup.</p>
         ) : null}
+        <p>
+          <a className="link-button" href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer">
+            Read the privacy policy
+          </a>
+        </p>
         <Button variant="danger" icon={Trash2} onClick={() => setConfirm('erase')}>
           Erase everything
         </Button>

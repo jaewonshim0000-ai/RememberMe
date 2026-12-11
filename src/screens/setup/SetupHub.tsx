@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { ChartLine, ChevronRight, Clock, Eye, House, IdCard, Image, Mic, Music, Settings2, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { Notice } from '../../components/ui';
+import { CHAT_IN_BUILD } from '../../lib/assistant';
 import { useStore } from '../../lib/store';
 import { DEFAULT_HELP_MESSAGE, isPreviewEmpty } from '../../lib/preview';
 import { LockedPreviewModal, SetupPage } from './common';
@@ -52,13 +53,17 @@ export function SetupHub() {
       label: 'What helps',
       hint: `What settles ${name || 'them'}, from "I feel better now"`,
     },
-    {
-      path: '/setup/chat',
-      Icon: Mic,
-      colour: '#4A55B8',
-      label: 'Have a chat',
-      hint: data.assistant.enabled ? 'On · a voice companion using Claude' : 'Off · a voice companion using Claude',
-    },
+    ...(CHAT_IN_BUILD
+      ? [
+          {
+            path: '/setup/chat',
+            Icon: Mic,
+            colour: '#4A55B8',
+            label: 'Have a chat',
+            hint: data.assistant.enabled ? 'On · a voice companion using Claude' : 'Off · a voice companion using Claude',
+          },
+        ]
+      : []),
     {
       path: '/setup/privacy',
       Icon: ShieldCheck,

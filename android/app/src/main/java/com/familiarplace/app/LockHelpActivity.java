@@ -24,6 +24,8 @@ public class LockHelpActivity extends BridgeActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         }
         super.onCreate(savedInstanceState);
+        // Back steps through the help screens, then closes help and leaves the lock screen showing.
+        MainActivity.backGoesBackAPage(this, this::finish);
         KeyguardManager keyguard = getSystemService(KeyguardManager.class);
         if (keyguard == null || !keyguard.isKeyguardLocked()) {
             // Tapped on an unlocked phone: the normal app is the right place.
