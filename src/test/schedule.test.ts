@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidTime, nextUp, todayEntries } from '../lib/schedule';
+import { finishedToday, isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
 import { noteUntil } from '../lib/schedule';
 import { demoAppData } from '../lib/seed';
 
@@ -20,6 +20,40 @@ describe('schedule', () => {
 
   it('returns null once everything has passed', () => {
     expect(nextUp(entries, new Date(2026, 10, 15, 23, 0))).toBeNull();
+  });
+
+  it('shows what started in the last 30 minutes as now, until something newer starts', () => {
+    const at = (h: number, m: number) => {
+      const { entry, isNow } = upNext(entries, data.routines, new Date(2026, 10, 15, h, m));
+      return [entry?.time, isNow];
+    };
+    expect(at(11, 59)).toEqual(['12:00', false]);
+    expect(at(12, 0)).toEqual(['12:00', true]);
+    expect(at(12, 29)).toEqual(['12:00', true]);
+    expect(at(12, 30)).toEqual(['15:00', false]);
+    expect(at(10, 30)).toEqual(['10:30', true]);
+    expect(at(23, 0)).toEqual([undefined, false]);
+  });
+
+  it('counts a pause or a finish only on the day it happened', () => {
+    const today = new Date(2026, 10, 15, 9, 0);
+    const tomorrow = new Date(2026, 10, 16, 9, 0);
+    const routine = data.routines[0];
+    const paused = { ...routine, progress: { stepIndex: 2, updatedAt: today.getTime() } };
+    const finished = { ...routine, progress: { stepIndex: routine.steps.length, updatedAt: today.getTime() } };
+    expect(pausedStep(paused, today)).toBe(2);
+    expect(pausedStep(paused, tomorrow)).toBeNull();
+    expect(pausedStep(finished, today)).toBeNull();
+    expect(finishedToday(finished, today)).toBe(true);
+    expect(finishedToday(finished, tomorrow)).toBe(false);
+    expect(finishedToday({ ...routine, progress: null }, today)).toBe(false);
+  });
+
+  it('calls 10 pm to 5 am night', () => {
+    const part = (h: number, m = 0) => partOfDay(new Date(2026, 10, 15, h, m));
+    expect([part(4, 59), part(5), part(12), part(18), part(21, 59), part(22)]).toEqual([
+      'night', 'morning', 'afternoon', 'evening', 'evening', 'night',
+    ]);
   });
 
   it('ignores invalid times and blank labels', () => {

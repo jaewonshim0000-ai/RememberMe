@@ -120,6 +120,7 @@ export interface RoutineStep {
 }
 
 export interface RoutineProgress {
+  /** The step they're on. Equal to the number of steps once finished. */
   stepIndex: number;
   updatedAt: number;
 }

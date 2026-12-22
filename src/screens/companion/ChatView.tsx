@@ -24,14 +24,13 @@ function voiceProblemText(error: unknown): string {
 }
 
 /** Words for the person: plain, calm, and never blaming them. */
-function problemText(e: unknown): { text: string; offerCall: boolean } {
+function problemText(e: unknown): string {
   if (e instanceof AssistantError) {
-    if (e.code === 'offline') return { text: "I can't reach the chat right now. You could call someone instead.", offerCall: true };
-    if (e.code === 'busy') return { text: 'The chat is busy. Please try again in a minute.', offerCall: false };
-    if (e.code === 'auth' || e.code === 'not-ready')
-      return { text: "The chat isn't set up properly yet. Ask your helper to check Helper setup.", offerCall: true };
+    if (e.code === 'offline') return "I can't reach the chat right now. You could call someone instead.";
+    if (e.code === 'busy') return 'The chat is busy. Please try again in a minute.';
+    if (e.code === 'auth' || e.code === 'not-ready') return "The chat isn't set up properly yet. Ask your helper to check Helper setup.";
   }
-  return { text: 'Something went wrong. Please try again.', offerCall: false };
+  return 'Something went wrong. Please try again.';
 }
 
 /** Have a chat: tap, talk, and hear a friendly reply. */
@@ -46,6 +45,7 @@ export function ChatView() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [speaking, setSpeaking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Once a chat has needed the Call button, it stays until the chat ends. */
   const [showCall, setShowCall] = useState(false);
   const [voiceInput, setVoiceInput] = useState<VoiceInput | null>(null);
   const [voiceServiceFailed, setVoiceServiceFailed] = useState(false);
@@ -131,7 +131,6 @@ export function ChatView() {
   /** Sends the conversation so far and adds the reply. */
   const send = async (next: ChatTurn[]) => {
     setProblem(null);
-    setShowCall(false);
     setPhase('thinking');
     const controller = new AbortController();
     abortRef.current = controller;
@@ -139,13 +138,13 @@ export function ChatView() {
       const { reply, callSuggested } = await sendChat(settings, next, contextRef.current, controller.signal);
       if (controller.signal.aborted) return;
       setTurns((t) => [...t, { role: 'assistant', text: reply }]);
-      setShowCall(callSuggested);
+      if (callSuggested) setShowCall(true);
       say(reply);
     } catch (e) {
       if (controller.signal.aborted) return;
-      const p = problemText(e);
-      setProblem(p.text);
-      setShowCall(p.offerCall);
+      setProblem(problemText(e));
+      // The message that failed may have been a call for help.
+      setShowCall(true);
     } finally {
       if (!controller.signal.aborted) setPhase('idle');
     }

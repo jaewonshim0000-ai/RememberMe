@@ -34,7 +34,7 @@ async function renderSample() {
 
 async function unlock(user: ReturnType<typeof userEvent.setup>) {
   for (const d of SAMPLE_PIN) await user.click(screen.getByRole('button', { name: d }));
-  await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Peggy/ });
+  await screen.findByRole('heading', { name: /^(Good (morning|afternoon|evening)|It's night time), Peggy/ });
 }
 
 function goToHash(path: string) {
@@ -223,7 +223,7 @@ describe('Have a chat', () => {
     expect(body.context).toContain('Their name: Peggy.');
 
     await user.click(screen.getByRole('button', { name: 'Finish chat' }));
-    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Peggy/ });
+    await screen.findByRole('heading', { name: /^(Good (morning|afternoon|evening)|It's night time), Peggy/ });
     await waitFor(async () => {
       const notes = (await wellbeing(backend)).moodNotes;
       expect(notes[notes.length - 1]).toMatchObject({ note: 'Had a fall and was upset.', checkIn: true });
@@ -242,6 +242,41 @@ describe('Have a chat', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('keeps the Call button once a chat has needed it, even when a later message fails', async () => {
+    const replies = [
+      new Response(JSON.stringify({ reply: 'Shall we call Maya?', callSuggested: true })),
+      new Response(JSON.stringify({ reply: 'I am here.', callSuggested: false })),
+      new Response('{}', { status: 429 }),
+    ];
+    vi.stubGlobal('fetch', vi.fn(async () => replies.shift() ?? new Response('{}', { status: 500 })));
+    const { user } = await renderSample();
+    await unlock(user);
+    goToHash('/chat');
+    const say = async (text: string) => {
+      await user.type(await screen.findByLabelText("Type what you'd like to say"), text);
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    await say('I fell over');
+    await screen.findByText('Shall we call Maya?');
+    await say('Yes');
+    await screen.findByText('I am here.');
+    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    await say('Hello?');
+    await screen.findByText(/The chat is busy/);
+    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+  });
+
+  it('offers a call when any message fails, since it might have been a call for help', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 502 })));
+    const { user } = await renderSample();
+    await unlock(user);
+    goToHash('/chat');
+    await user.type(await screen.findByLabelText("Type what you'd like to say"), 'I fell over');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText(/Something went wrong/);
+    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+  });
+
   it('is hidden from Today once the Helper turns it off', async () => {
     const { user } = await renderSample();
     await unlock(user);
@@ -251,7 +286,7 @@ describe('Have a chat', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     goToHash('/today');
-    await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening), Peggy/ });
+    await screen.findByRole('heading', { name: /^(Good (morning|afternoon|evening)|It's night time), Peggy/ });
     expect(screen.queryByRole('button', { name: /^Have a chat/ })).not.toBeInTheDocument();
   });
 });

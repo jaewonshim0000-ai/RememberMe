@@ -101,10 +101,16 @@ describe('chat server', () => {
     expect(await res.json()).toEqual({ reply: 'Shall we call Maya?', callSuggested: true });
   });
 
-  it('answers kindly when Claude declines', async () => {
+  it('answers kindly when Claude declines, and offers a call', async () => {
     const base = await start({ client: fakeClient('', 'refusal').client });
     const res = await post(base, '/api/chat', hello);
-    expect(await res.json()).toEqual({ reply: FALLBACK_CHAT_REPLY, callSuggested: false });
+    expect(await res.json()).toEqual({ reply: FALLBACK_CHAT_REPLY, callSuggested: true });
+  });
+
+  it('asks the Helper to check in when Claude declines to write a mood note', async () => {
+    const base = await start({ client: fakeClient('', 'refusal').client });
+    const res = await post(base, '/api/mood-note', hello);
+    expect(await res.json()).toMatchObject({ checkIn: true });
   });
 
   it('rejects malformed or oversized requests', async () => {

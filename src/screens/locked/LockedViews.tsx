@@ -308,7 +308,7 @@ function LockedRoutine(props: LockedProps) {
       ) : (
         <>
           <p className="routine-cue">
-            <span className="routine-cue-label">Next up</span>
+            <span className="routine-cue-label">Reminder</span>
             <span className="routine-cue-text">{cue}</span>
           </p>
           <ReadAloudButton text={cue} block={false} className="btn-pill btn-tone-outline" />

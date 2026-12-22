@@ -20,7 +20,8 @@ describe('what Claude is told', () => {
     expect(at(5)).toMatch(/^It is now Monday.*16.*, 5:19 am, in the morning\.$/);
     expect(at(17)).toMatch(/, 5:19 pm, in the afternoon\.$/);
     expect(at(21)).toMatch(/, 9:19 pm, in the evening\.$/);
-    expect(at(0, 5)).toMatch(/, 12:05 am, in the morning\.$/);
+    expect(at(0, 5)).toMatch(/, 12:05 am, in the night\.$/);
+    expect(at(23)).toMatch(/, 11:19 pm, in the night\.$/);
     expect(at(12, 0)).toMatch(/, 12:00 pm, in the afternoon\.$/);
   });
 

@@ -93,11 +93,13 @@ export async function chatReply(client: ClaudeClient, body: unknown): Promise<{ 
       CHAT_SCHEMA,
     ),
   );
-  // Even the fallback model declined: answer kindly instead of failing.
-  if (message.stop_reason === 'refusal') return { reply: FALLBACK_CHAT_REPLY, callSuggested: false };
+  // No usable answer, or even the fallback model declined: answer kindly instead of
+  // failing. Those words offer a call, and what was said may have been serious, so show the button.
+  const fallback = { reply: FALLBACK_CHAT_REPLY, callSuggested: true };
+  if (message.stop_reason === 'refusal') return fallback;
   const json = parseJson(textOf(message));
   const reply = typeof json?.reply === 'string' ? json.reply.trim() : '';
-  if (!reply) return { reply: FALLBACK_CHAT_REPLY, callSuggested: false };
+  if (!reply) return fallback;
   return { reply, callSuggested: json?.call_suggested === true };
 }
 
@@ -118,7 +120,8 @@ export async function moodNote(client: ClaudeClient, body: unknown): Promise<{ n
   const message = await client.beta.messages.create(
     request(MOOD_NOTE_SYSTEM, null, [{ role: 'user', content: `The chat:\n${transcript(turns)}` }], 'low', NOTE_SCHEMA),
   );
-  if (message.stop_reason === 'refusal') return { note: 'Had a chat. No note could be written for this one.', checkIn: false };
+  // Claude declines the most troubling chats, so the Helper should look in.
+  if (message.stop_reason === 'refusal') return { note: 'Had a chat. No note could be written for this one.', checkIn: true };
   const json = parseJson(textOf(message));
   const note = typeof json?.note === 'string' ? json.note.trim().slice(0, LIMITS.note) : '';
   if (!note) return { note: 'Had a chat. No note could be written for this one.', checkIn: false };

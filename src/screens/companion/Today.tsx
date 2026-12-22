@@ -5,7 +5,7 @@ import { useNav } from '../../app/nav';
 import { TileGrid } from '../../components/TileGrid';
 import { Photo } from '../../components/Photo';
 import { BrandMark, Heading, Notice, Screen, TopBar } from '../../components/ui';
-import { formatClock, formatDate, formatTime, nextUp, partOfDay, todayEntries, type TodayEntry } from '../../lib/schedule';
+import { formatClock, formatDate, formatTime, partOfDay, todayEntries, upNext, type TodayEntry } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { PhotoRef } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
@@ -14,6 +14,7 @@ import { sortContacts } from './FamilyViews';
 
 export function NextUpCard({
   entry,
+  isNow,
   hasEntries,
   onStart,
   onOpenRoutine,
@@ -21,6 +22,8 @@ export function NextUpCard({
   solid = false,
 }: {
   entry: TodayEntry | null;
+  /** The entry has just started, rather than coming up. */
+  isNow: boolean;
   hasEntries: boolean;
   onStart: (routineId: string) => void;
   onOpenRoutine?: () => void;
@@ -29,9 +32,10 @@ export function NextUpCard({
   /** The Routine screen's solid green version. */
   solid?: boolean;
 }) {
+  const title = isNow ? 'Now' : 'Next up';
   return (
-    <section className={`next-up${solid ? ' next-up-solid' : ''}`} aria-label="Next up">
-      {solid ? null : <span className="next-up-label">Next up</span>}
+    <section className={`next-up${solid ? ' next-up-solid' : ''}`} aria-label={title}>
+      {solid ? null : <span className="next-up-label">{title}</span>}
       {entry ? (
         <>
           <div className="next-up-row">
@@ -42,7 +46,9 @@ export function NextUpCard({
             ) : null}
             <p className="next-up-main">
               {solid ? (
-                <span className="next-up-label">Next up · {formatTime(entry.time)}</span>
+                <span className="next-up-label">
+                  {title} · {formatTime(entry.time)}
+                </span>
               ) : (
                 <span className="next-up-time">{formatTime(entry.time)}</span>
               )}
@@ -122,7 +128,8 @@ export function Today() {
   const { navigate, lock, flash } = useNav();
   const now = useNow();
   const entries = todayEntries(data.schedule, data.routines);
-  const next = nextUp(entries, now);
+  const { entry: next, isNow } = upNext(entries, data.routines, now);
+  const part = partOfDay(now);
   const name = data.profile.preferredName.trim();
   const nextRoutine = next?.routineId ? data.routines.find((r) => r.id === next.routineId) : undefined;
   const nextPhoto = nextRoutine?.steps.find((s) => s.photo)?.photo ?? null;
@@ -149,7 +156,7 @@ export function Today() {
         media={data.profile.photo ? <Photo photo={data.profile.photo} kind="person" name={name} className="photo-today" /> : undefined}
         sub={`${formatDate(now)} · ${formatClock(now)}`}
       >
-        Good {partOfDay(now)}
+        {part === 'night' ? "It's night time" : `Good ${part}`}
         {name ? `, ${name}` : ''}
       </Heading>
       {flash === 'setup-done' ? (
@@ -162,6 +169,7 @@ export function Today() {
 
       <NextUpCard
         entry={next}
+        isNow={isNow}
         hasEntries={entries.length > 0}
         photo={nextPhoto}
         onStart={(id) => navigate(`/routine/${id}?from=today`)}

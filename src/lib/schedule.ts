@@ -54,6 +54,45 @@ export function nextUp(entries: TodayEntry[], now: Date): TodayEntry | null {
   return entries.find((e) => minutesOf(e.time) >= current) ?? null;
 }
 
+const isToday = (at: number, now: Date) => new Date(at).toDateString() === now.toDateString();
+
+/**
+ * The step a routine was paused at earlier today, or null. A pause from another
+ * day doesn't count: carrying on from it would skip steps that still need doing.
+ */
+export function pausedStep({ progress, steps }: Routine, now: Date): number | null {
+  return progress && progress.stepIndex > 0 && progress.stepIndex < steps.length && isToday(progress.updatedAt, now)
+    ? progress.stepIndex
+    : null;
+}
+
+export function finishedToday({ progress, steps }: Routine, now: Date): boolean {
+  return !!progress && progress.stepIndex >= steps.length && isToday(progress.updatedAt, now);
+}
+
+/** Today's entries without the routines already finished today, so nobody is asked to do one twice. */
+export function stillToDo(entries: TodayEntry[], routines: Routine[], now: Date): TodayEntry[] {
+  const finished = new Set(routines.filter((r) => finishedToday(r, now)).map((r) => r.id));
+  return entries.filter((e) => !e.routineId || !finished.has(e.routineId));
+}
+
+/** How long an entry counts as happening now. */
+// ponytail: entries have no end time, so all get 30 minutes. Add a length to entries if that's wrong for some.
+const NOW_MINUTES = 30;
+
+/** What to point the person to: the latest entry that has just started, or else the next one. */
+export function upNext(entries: TodayEntry[], routines: Routine[], now: Date): { entry: TodayEntry | null; isNow: boolean } {
+  const left = stillToDo(entries, routines, now);
+  const current = now.getHours() * 60 + now.getMinutes();
+  const started = left
+    .filter((e) => {
+      const ago = current - minutesOf(e.time);
+      return ago >= 0 && ago < NOW_MINUTES;
+    })
+    .pop();
+  return started ? { entry: started, isNow: true } : { entry: nextUp(left, now), isNow: false };
+}
+
 /** Formats "HH:MM" in the reader's locale, e.g. "12:00 pm" or "12:00". */
 export function formatTime(time: string): string {
   const mins = minutesOf(time);
@@ -70,8 +109,10 @@ export function formatDate(now: Date): string {
   return now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export function partOfDay(now: Date): 'morning' | 'afternoon' | 'evening' {
+/** 10 pm to 5 am is night: "Good morning" at 2 am could have someone up and dressed. */
+export function partOfDay(now: Date): 'morning' | 'afternoon' | 'evening' | 'night' {
   const h = now.getHours();
+  if (h < 5 || h >= 22) return 'night';
   if (h < 12) return 'morning';
   if (h < 18) return 'afternoon';
   return 'evening';

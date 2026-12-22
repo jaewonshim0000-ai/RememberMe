@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../components/Modal';
 import { ShowBeforeUnlock } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
-import { formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil } from '../../lib/schedule';
+import { formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil, pausedStep } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Approvals, Routine, RoutineStep, Schedule } from '../../lib/types';
 import { SectionTitle, SetupPage, useDraft } from './common';
@@ -222,6 +222,7 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
       [steps[index], steps[target]] = [steps[target], steps[index]];
       return { ...d, steps, progress: null };
     });
+  const paused = pausedStep(draft, new Date());
   const badTime = draft.scheduleTime !== null && !isValidTime(draft.scheduleTime);
 
   return (
@@ -233,7 +234,7 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
       onSave={async () => {
         if (badTime) throw new Error('invalid time');
         const steps = draft.steps.filter((s) => s.text.trim() || s.photo || s.audio).map((s) => ({ ...s, text: s.text.trim() }));
-        const progress = draft.progress && draft.progress.stepIndex < steps.length ? draft.progress : null;
+        const progress = draft.progress && draft.progress.stepIndex <= steps.length ? draft.progress : null;
         const routine: Routine = { ...draft, title: draft.title.trim() || 'Untitled routine', steps, progress };
         const routines = data.routines.some((r) => r.id === routine.id)
           ? data.routines.map((r) => (r.id === routine.id ? routine : r))
@@ -263,9 +264,9 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
             ) : null}
           </div>
         </div>
-        {draft.progress ? (
+        {paused !== null ? (
           <Notice icon={RotateCcw}>
-            Paused at step {draft.progress.stepIndex + 1}.{' '}
+            Paused at step {paused + 1}.{' '}
             <button type="button" className="inline-link" onClick={() => set({ progress: null })}>
               Start from the beginning next time
             </button>

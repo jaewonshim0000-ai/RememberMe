@@ -5,7 +5,7 @@ import { backTarget, withFrom } from '../../app/paths';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
 import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
-import { formatDate, formatTime, minutesOf, nextUp, todayEntries } from '../../lib/schedule';
+import { formatDate, formatTime, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, upNext } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Routine } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
@@ -17,7 +17,7 @@ export function RoutineFull() {
   const now = useNow();
   const back = backTarget(route);
   const entries = todayEntries(data.schedule, data.routines);
-  const next = nextUp(entries, now);
+  const { entry: next, isNow } = upNext(entries, data.routines, now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
   return (
@@ -32,6 +32,7 @@ export function RoutineFull() {
         <NextUpCard
           solid
           entry={next}
+          isNow={isNow}
           hasEntries={entries.length > 0}
           onStart={(id) => navigate(withFrom(`/routine/${id}`, route))}
         />
@@ -44,13 +45,13 @@ export function RoutineFull() {
             <ol className="schedule">
               {entries.map((e) => {
                 const isNext = next?.key === e.key;
-                const earlier = minutesOf(e.time) < nowMins;
+                const earlier = !isNext && minutesOf(e.time) < nowMins;
                 return (
                   <li key={e.key} className={`schedule-row${isNext ? ' is-next' : ''}${earlier ? ' is-earlier' : ''}`}>
                     <span className="schedule-time">{formatTime(e.time)}</span>
                     <span className="schedule-label">
                       <span>{e.label}</span>
-                      {isNext ? <span className="badge">Next</span> : null}
+                      {isNext ? <span className="badge">{isNow ? 'Now' : 'Next'}</span> : null}
                     </span>
                   </li>
                 );
@@ -85,7 +86,7 @@ export function RoutineFull() {
 
 function RoutineStartRow({ routine, isNext, onOpen }: { routine: Routine; isNext: boolean; onOpen: () => void }) {
   const total = routine.steps.length;
-  const resume = routine.progress && routine.progress.stepIndex > 0 && routine.progress.stepIndex < total;
+  const paused = pausedStep(routine, useNow());
   const photo = routine.steps.find((s) => s.photo)?.photo ?? null;
   return (
     <button type="button" className={`routine-row${isNext ? ' is-next' : ''}`} onClick={onOpen}>
@@ -95,13 +96,13 @@ function RoutineStartRow({ routine, isNext, onOpen }: { routine: Routine; isNext
       <span className="routine-row-text">
         <span className="routine-row-title">{routine.title || 'Untitled routine'}</span>
         <span className="routine-row-sub">
-          {resume
-            ? `Paused at step ${(routine.progress?.stepIndex ?? 0) + 1} of ${total}`
+          {paused !== null
+            ? `Paused at step ${paused + 1} of ${total}`
             : `${total} ${total === 1 ? 'step' : 'steps'}${routine.scheduleTime ? ` · ${formatTime(routine.scheduleTime)}` : ''}`}
         </span>
       </span>
       <span className="routine-row-go" aria-hidden>
-        {resume ? <Pause size={20} fill="currentColor" strokeWidth={2} /> : <Play size={20} fill="currentColor" strokeWidth={2} />}
+        {paused !== null ? <Pause size={20} fill="currentColor" strokeWidth={2} /> : <Play size={20} fill="currentColor" strokeWidth={2} />}
       </span>
     </button>
   );
@@ -119,10 +120,10 @@ export function RoutinePlayer() {
   const now = useNow();
   const routine = data.routines.find((r) => r.id === route.id);
   const total = routine?.steps.length ?? 0;
-  const saved = routine?.progress?.stepIndex ?? 0;
-  const canResume = !!routine?.progress && saved > 0 && saved < total;
-  const [phase, setPhase] = useState<Phase>(canResume ? 'resume-choice' : 'step');
-  const [index, setIndex] = useState(canResume ? saved : 0);
+  // Read once, on opening: a fresh clock, as the list behind may have been open since yesterday.
+  const [saved] = useState(() => (routine ? pausedStep(routine, new Date()) : null) ?? 0);
+  const [phase, setPhase] = useState<Phase>(saved ? 'resume-choice' : 'step');
+  const [index, setIndex] = useState(saved);
   const [saveProblem, setSaveProblem] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const backPath = withFrom('/routine', route);
@@ -148,10 +149,8 @@ export function RoutinePlayer() {
     );
   }
 
-  const writeProgress = (stepIndex: number | null) => {
-    const routines = data.routines.map((r) =>
-      r.id === routine.id ? { ...r, progress: stepIndex === null ? null : { stepIndex, updatedAt: Date.now() } } : r,
-    );
+  const writeProgress = (stepIndex: number) => {
+    const routines = data.routines.map((r) => (r.id === routine.id ? { ...r, progress: { stepIndex, updatedAt: Date.now() } } : r));
     save({ routines }).then(
       () => setSaveProblem(false),
       () => setSaveProblem(true),
@@ -222,7 +221,7 @@ export function RoutinePlayer() {
     const name = data.profile.preferredName.trim();
     // What comes next today, leaving out the routine just finished.
     const after = nextUp(
-      todayEntries(data.schedule, data.routines).filter((e) => e.routineId !== routine.id),
+      stillToDo(todayEntries(data.schedule, data.routines), data.routines, now).filter((e) => e.routineId !== routine.id),
       now,
     );
     const afterRoutine = after?.routineId ? data.routines.find((r) => r.id === after.routineId) : undefined;
@@ -282,7 +281,7 @@ export function RoutinePlayer() {
               block={false}
               className="grow-2"
               onClick={() => {
-                writeProgress(null);
+                writeProgress(total);
                 setPhase('done');
               }}
             >
