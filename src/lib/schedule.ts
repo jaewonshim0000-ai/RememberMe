@@ -13,6 +13,8 @@ export interface TodayEntry {
   time: string;
   label: string;
   routineId: string | null;
+  /** When it was done today, or null. */
+  doneAt: number | null;
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -51,7 +53,7 @@ export function todayEntries(schedule: Schedule, routines: Routine[], now: Date)
   const entries: TodayEntry[] = [
     ...schedule.items
       .filter((i) => isValidTime(i.time) && i.label.trim() && isOnDay(i.days, now))
-      .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null })),
+      .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null, doneAt: i.doneAt && isToday(i.doneAt, now) ? i.doneAt : null })),
     ...routines
       .filter((r) => r.scheduleTime && isValidTime(r.scheduleTime) && r.title.trim() && isOnDay(r.days, now))
       .map((r) => ({
@@ -59,6 +61,7 @@ export function todayEntries(schedule: Schedule, routines: Routine[], now: Date)
         time: r.scheduleTime as string,
         label: r.title.trim(),
         routineId: r.id,
+        doneAt: finishedToday(r, now) ? (r.progress?.updatedAt ?? null) : null,
       })),
   ];
   return entries.sort((x, y) => minutesOf(x.time) - minutesOf(y.time) || x.label.localeCompare(y.label));
@@ -89,10 +92,63 @@ export function finishedToday({ progress, steps }: Routine, now: Date): boolean 
   return !!progress && progress.stepIndex >= steps.length && isToday(progress.updatedAt, now);
 }
 
-/** Today's entries without the routines already finished today, so nobody is asked to do one twice. */
-export function stillToDo(entries: TodayEntry[], routines: Routine[], now: Date): TodayEntry[] {
-  const finished = new Set(routines.filter((r) => finishedToday(r, now)).map((r) => r.id));
-  return entries.filter((e) => !e.routineId || !finished.has(e.routineId));
+/** Entries not done yet, so nobody is asked to do one twice. */
+export function stillToDo(entries: TodayEntry[]): TodayEntry[] {
+  return entries.filter((e) => e.doneAt === null);
+}
+
+/** Ticks a plan item off, or takes the tick away if it was already done today. */
+export function toggleDone(schedule: Schedule, entry: TodayEntry, now: Date): Schedule {
+  const doneAt = entry.doneAt === null ? now.getTime() : undefined;
+  return { ...schedule, items: schedule.items.map((i) => (`item-${i.id}` === entry.key ? { ...i, doneAt } : i)) };
+}
+
+const wordsOf = (text: string) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `;
+
+/** The next thing in the coming week whose words include this person's name, e.g. "Tea with Maya". */
+// ponytail: matches names in the plan's words, so "Tea with my daughter" isn't found. Link items to people if that's not enough.
+export function nextWith(name: string, schedule: Schedule, routines: Routine[], now: Date): { entry: TodayEntry; day: Date } | null {
+  if (!name.trim()) return null;
+  const mine = (e: TodayEntry) => wordsOf(e.label).includes(wordsOf(name));
+  for (let i = 0; i < 7; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const entries = todayEntries(schedule, routines, i ? day : now).filter(mine);
+    const entry = i ? entries[0] : upNext(entries, now).entry;
+    if (entry) return { entry, day };
+  }
+  return null;
+}
+
+/** "today", "tomorrow", or "on Thursday". */
+export function dayWords(day: Date, now: Date): string {
+  if (day.toDateString() === now.toDateString()) return 'today';
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return day.toDateString() === tomorrow.toDateString() ? 'tomorrow' : `on ${dayName(day.getDay(), 'long')}`;
+}
+
+/** The month and day of a saved "YYYY-MM-DD", or null. */
+function monthDay(date: string | undefined): [number, number] | null {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(date ?? '');
+  return m ? [Number(m[1]) - 1, Number(m[2])] : null;
+}
+
+/** "14 March". */
+export function formatBirthday(date: string | undefined): string {
+  const md = monthDay(date);
+  // 2000 was a leap year, so 29 February survives.
+  return md ? new Date(2000, md[0], md[1]).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }) : '';
+}
+
+/** 29 February is kept on 1 March in other years. */
+export function isBirthday(date: string | undefined, now: Date): boolean {
+  const md = monthDay(date);
+  return !!md && new Date(now.getFullYear(), md[0], md[1]).toDateString() === now.toDateString();
+}
+
+/** One of `items`, the same all day and a different one tomorrow. */
+export function pickForDay<T>(items: readonly T[], now: Date): T | undefined {
+  const day = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  return items[day % items.length];
 }
 
 /** How long an entry counts as happening now. */
@@ -100,8 +156,8 @@ export function stillToDo(entries: TodayEntry[], routines: Routine[], now: Date)
 const NOW_MINUTES = 30;
 
 /** What to point the person to: the latest entry that has just started, or else the next one. */
-export function upNext(entries: TodayEntry[], routines: Routine[], now: Date): { entry: TodayEntry | null; isNow: boolean } {
-  const left = stillToDo(entries, routines, now);
+export function upNext(entries: TodayEntry[], now: Date): { entry: TodayEntry | null; isNow: boolean } {
+  const left = stillToDo(entries);
   const current = now.getHours() * 60 + now.getMinutes();
   const started = left
     .filter((e) => {

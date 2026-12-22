@@ -1,24 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Clock, ListChecks, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Circle, CircleCheck, Clock, ListChecks, Pause, Play, RotateCcw } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { backTarget, withFrom } from '../../app/paths';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
 import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
-import { formatDate, formatTime, isOnDay, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, upNext } from '../../lib/schedule';
+import { formatClock, formatDate, formatTime, isOnDay, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, toggleDone, upNext } from '../../lib/schedule';
+import type { TodayEntry } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Routine } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { NextUpCard } from './Today';
 
 export function RoutineFull() {
-  const { data } = useStore();
+  const { data, save } = useStore();
   const { route, navigate } = useNav();
   const now = useNow();
   const back = backTarget(route);
   const entries = todayEntries(data.schedule, data.routines, now);
-  const { entry: next, isNow } = upNext(entries, data.routines, now);
+  const { entry: next, isNow } = upNext(entries, now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
+  const [saveProblem, setSaveProblem] = useState(false);
+  const toggle = (entry: TodayEntry) => {
+    save((d) => ({ schedule: toggleDone(d.schedule, entry, new Date()) })).then(
+      () => setSaveProblem(false),
+      () => setSaveProblem(true),
+    );
+  };
 
   return (
     <Screen
@@ -34,6 +42,7 @@ export function RoutineFull() {
           entry={next}
           isNow={isNow}
           hasEntries={entries.length > 0}
+          onDone={toggle}
           onStart={(id) => navigate(withFrom(`/routine/${id}`, route))}
         />
 
@@ -46,13 +55,23 @@ export function RoutineFull() {
               {entries.map((e) => {
                 const isNext = next?.key === e.key;
                 const earlier = !isNext && minutesOf(e.time) < nowMins;
+                const done = e.doneAt !== null;
                 return (
-                  <li key={e.key} className={`schedule-row${isNext ? ' is-next' : ''}${earlier ? ' is-earlier' : ''}`}>
+                  <li key={e.key} className={`schedule-row${isNext ? ' is-next' : ''}${earlier ? ' is-earlier' : ''}${done ? ' is-done' : ''}`}>
                     <span className="schedule-time">{formatTime(e.time)}</span>
                     <span className="schedule-label">
-                      <span>{e.label}</span>
+                      <span>
+                        {e.label}
+                        {e.doneAt !== null ? <span className="schedule-done">Done at {formatClock(new Date(e.doneAt))}</span> : null}
+                      </span>
                       {isNext ? <span className="badge">{isNow ? 'Now' : 'Next'}</span> : null}
                     </span>
+                    {/* Routines are done by finishing their steps. Later things can't be ticked by accident. */}
+                    {!e.routineId && (done || earlier || isNext) ? (
+                      <button type="button" className="schedule-tick" aria-pressed={done} aria-label={`Done: ${e.label}`} onClick={() => toggle(e)}>
+                        {done ? <CircleCheck size={34} strokeWidth={2.5} aria-hidden /> : <Circle size={34} strokeWidth={2.5} aria-hidden />}
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}
@@ -60,6 +79,7 @@ export function RoutineFull() {
           ) : (
             <p>A helper can plan the day in Helper setup.</p>
           )}
+          {saveProblem ? <Notice tone="warn">That couldn't be saved. Please try again.</Notice> : null}
         </Card>
 
         <Card>
@@ -224,7 +244,7 @@ export function RoutinePlayer() {
     const name = data.profile.preferredName.trim();
     // What comes next today, leaving out the routine just finished.
     const after = nextUp(
-      stillToDo(todayEntries(data.schedule, data.routines, now), data.routines, now).filter((e) => e.routineId !== routine.id),
+      stillToDo(todayEntries(data.schedule, data.routines, now)).filter((e) => e.routineId !== routine.id),
       now,
     );
     const afterRoutine = after?.routineId ? data.routines.find((r) => r.id === after.routineId) : undefined;

@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronRight, Images, Lock, MessageSquareText, Mic, Music, Play, Settings2 } from 'lucide-react';
+import { Cake, Check, ChevronRight, Images, Lock, MessageSquareText, Mic, Music, Play, Settings2 } from 'lucide-react';
 import { FeelBetterButton } from '../../components/FeelBetter';
 import { useNav } from '../../app/nav';
 import { TileGrid } from '../../components/TileGrid';
 import { Photo } from '../../components/Photo';
 import { BrandMark, Heading, Notice, Screen, TopBar } from '../../components/ui';
-import { formatClock, formatDate, formatTime, partOfDay, todayEntries, upNext, type TodayEntry } from '../../lib/schedule';
+import {
+  formatClock,
+  formatDate,
+  formatTime,
+  isBirthday,
+  partOfDay,
+  pickForDay,
+  todayEntries,
+  toggleDone,
+  upNext,
+  type TodayEntry,
+} from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { PhotoRef } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
@@ -17,6 +28,7 @@ export function NextUpCard({
   isNow,
   hasEntries,
   onStart,
+  onDone,
   onOpenRoutine,
   photo = null,
   solid = false,
@@ -26,6 +38,8 @@ export function NextUpCard({
   isNow: boolean;
   hasEntries: boolean;
   onStart: (routineId: string) => void;
+  /** Ticks off a plan item that is happening now. */
+  onDone: (entry: TodayEntry) => void;
   onOpenRoutine?: () => void;
   /** A picture of the routine, shown beside its name. */
   photo?: PhotoRef | null;
@@ -65,6 +79,16 @@ export function NextUpCard({
               <Play size={24} fill="currentColor" strokeWidth={2} aria-hidden />
               <span>Start</span>
             </button>
+          ) : isNow ? (
+            <button
+              type="button"
+              className={`btn btn-xl btn-block ${solid ? 'btn-go-light' : 'btn-go'}`}
+              aria-label={`I've done this: ${entry.label}`}
+              onClick={() => onDone(entry)}
+            >
+              <Check size={26} strokeWidth={3} aria-hidden />
+              <span>I've done this</span>
+            </button>
           ) : null}
         </>
       ) : (
@@ -84,14 +108,14 @@ export function NextUpCard({
 }
 
 /** One of the wide buttons under the four big pictures. */
-function WideTile({
+export function WideTile({
   kind,
   label,
   hint,
   thumb,
   onClick,
 }: {
-  kind: 'memories' | 'music' | 'game' | 'chat' | 'needs';
+  kind: 'memories' | 'music' | 'game' | 'sayings' | 'breathe' | 'chat' | 'needs';
   label: string;
   hint: string;
   thumb: ReactNode;
@@ -112,7 +136,7 @@ function WideTile({
 }
 
 /** A photo for a wide button, or an icon when there is none. */
-function thumbFor(photo: PhotoRef | null | undefined, Icon: typeof Images): ReactNode {
+export function thumbFor(photo: PhotoRef | null | undefined, Icon: typeof Images): ReactNode {
   return photo ? (
     <Photo photo={{ id: photo.id, alt: '' }} className="wide-tile-img" />
   ) : (
@@ -124,11 +148,11 @@ function thumbFor(photo: PhotoRef | null | undefined, Icon: typeof Images): Reac
 
 /** The daily companion's first screen after unlocking. */
 export function Today() {
-  const { data } = useStore();
+  const { data, save } = useStore();
   const { navigate, lock, flash } = useNav();
   const now = useNow();
   const entries = todayEntries(data.schedule, data.routines, now);
-  const { entry: next, isNow } = upNext(entries, data.routines, now);
+  const { entry: next, isNow } = upNext(entries, now);
   const part = partOfDay(now);
   const name = data.profile.preferredName.trim();
   const nextRoutine = next?.routineId ? data.routines.find((r) => r.id === next.routineId) : undefined;
@@ -136,6 +160,8 @@ export function Today() {
   const familyPhoto = sortContacts(data.contacts).find((c) => c.photo)?.photo ?? null;
   const songPhoto = data.songs.find((s) => s.photo)?.photo ?? null;
   const base = import.meta.env.BASE_URL ?? '/';
+  const memory = pickForDay(data.memories.filter((m) => m.photo), now);
+  const birthdays = data.contacts.filter((c) => c.name.trim() && isBirthday(c.birthday, now));
 
   return (
     <Screen
@@ -167,12 +193,26 @@ export function Today() {
 
       <TodayNoteCard note={data.schedule.note} />
 
+      {birthdays.map((c) => (
+        <button key={c.id} type="button" className="link-row birthday-row" onClick={() => navigate(`/family/${c.id}?from=today`)}>
+          <span className="link-row-thumb" aria-hidden>
+            <Cake size={36} strokeWidth={2.25} />
+          </span>
+          <span className="list-button-text">
+            <span className="wide-tile-label">It's {c.name.trim()}'s birthday today</span>
+            <span className="list-button-sub">See {c.name.trim()}, or call</span>
+          </span>
+          <ChevronRight size={28} strokeWidth={2.5} aria-hidden />
+        </button>
+      ))}
+
       <NextUpCard
         entry={next}
         isNow={isNow}
         hasEntries={entries.length > 0}
         photo={nextPhoto}
         onStart={(id) => navigate(`/routine/${id}?from=today`)}
+        onDone={(entry) => void save((d) => ({ schedule: toggleDone(d.schedule, entry, new Date()) })).catch(() => undefined)}
         onOpenRoutine={() => navigate('/routine?from=today')}
       />
 
@@ -185,20 +225,25 @@ export function Today() {
       <FeelBetterButton name={name} backLabel="Back to Today" />
 
       <div className="wide-tiles">
-        <WideTile
-          kind="memories"
-          label="Memories"
-          hint="Photos to enjoy"
-          thumb={thumbFor(data.memories[0]?.photo, Images)}
-          onClick={() => navigate('/memories')}
-        />
+        {memory ? (
+          <button type="button" className="photo-of-day" onClick={() => navigate(`/memories/${memory.id}`)}>
+            <Photo photo={memory.photo && { id: memory.photo.id, alt: '' }} className="photo-of-day-img" />
+            <span className="photo-of-day-text">
+              <span className="wide-tile-label">Memories</span>
+              <span className="wide-tile-hint">Today's photo{memory.title ? `: ${memory.title}` : ''}</span>
+            </span>
+            <ChevronRight size={28} strokeWidth={2.5} aria-hidden />
+          </button>
+        ) : (
+          <WideTile kind="memories" label="Memories" hint="Photos to enjoy" thumb={thumbFor(null, Images)} onClick={() => navigate('/memories')} />
+        )}
         <WideTile kind="music" label="Music" hint="Songs I love" thumb={thumbFor(songPhoto, Music)} onClick={() => navigate('/music')} />
         <WideTile
           kind="game"
-          label="Photo match"
-          hint="A gentle matching game"
+          label="Things to do"
+          hint="A game, old sayings, calm breathing"
           thumb={<img className="wide-tile-img" src={`${base}demo/cat.svg`} alt="" />}
-          onClick={() => navigate('/game')}
+          onClick={() => navigate('/play')}
         />
         {data.assistant.enabled ? (
           <WideTile

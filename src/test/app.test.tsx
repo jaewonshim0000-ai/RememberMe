@@ -5,7 +5,7 @@ import { App } from '../App';
 import { encodeBackup } from '../lib/backup';
 import { MemoryBackend } from '../lib/db';
 import { DEFAULT_HELP_MESSAGE } from '../lib/preview';
-import { collectBackup, seedSample, type DemoMediaLoader } from '../lib/repo';
+import { collectBackup, loadAppData, seedSample, type DemoMediaLoader } from '../lib/repo';
 import { DEMO_MEDIA, SAMPLE_PIN } from '../lib/seed';
 import type { MediaRecord } from '../lib/types';
 
@@ -313,7 +313,7 @@ describe('daily companion', () => {
 
   it('browses memories and plays a recording', async () => {
     const { user } = await unlock();
-    await user.click(screen.getByRole('button', { name: /Memories/ }));
+    goToHash('/memories');
     expect(screen.getByRole('heading', { name: 'Whitby beach, 1978' })).toBeInTheDocument();
     expect(screen.getByText('1 of 4')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Play the story' }));
@@ -322,6 +322,45 @@ describe('daily companion', () => {
     expect(screen.getByRole('heading', { name: 'My rose garden' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('heading', { name: 'Whitby beach, 1978' })).toBeInTheDocument();
+  });
+
+  it('explores memories by person and by heart, and on to the person', async () => {
+    const { user } = await unlock();
+    goToHash('/memories');
+    const which = screen.getByRole('group', { name: 'Which photos' });
+    expect(within(which).queryByRole('button', { name: 'Ones I love' })).not.toBeInTheDocument();
+    await user.click(within(which).getByRole('button', { name: 'Sam' }));
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next photo' }));
+    expect(screen.getByRole('heading', { name: 'Piano lessons' })).toBeInTheDocument();
+    expect(screen.getByText('Which tunes do you love to play?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I love this one' }));
+    await user.click(await within(which).findByRole('button', { name: 'Ones I love' }));
+    expect(screen.getByText('1 of 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'See Sam' }));
+    expect(screen.getByRole('heading', { name: 'Sam' })).toBeInTheDocument();
+    expect(screen.getByText('Still plays the piano you gave him.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Whitby beach, 1978' }));
+    expect(screen.getByText('1 of 4')).toBeInTheDocument();
+  });
+
+  it('a helper can say who is in a photo and add facts about a person', async () => {
+    const { user, backend } = await unlock();
+    goToHash('/setup/memories/memory-garden');
+    await user.click(within(await screen.findByRole('group', { name: 'Who is in it?' })).getByRole('button', { name: 'Priya' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    goToHash('/setup/family/contact-priya');
+    await user.click(await screen.findByRole('button', { name: 'Add a fact' }));
+    await user.type(screen.getByLabelText('Fact 3'), 'Has a dog called Moss.');
+    fireEvent.change(screen.getByLabelText('Birthday (optional)'), { target: { value: '1988-05-06' } });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    goToHash('/family/contact-priya');
+    expect(await screen.findByText('Has a dog called Moss.')).toBeInTheDocument();
+    expect(screen.getByText(/^Birthday: /)).not.toHaveTextContent('1988');
+    expect(screen.getByRole('button', { name: 'My rose garden' })).toBeInTheDocument();
+    expect(JSON.stringify(await backend.getAll('contacts'))).toContain('Moss');
   });
 
   it('lists favourite music with its memory, and Play picks the song that plays', async () => {
@@ -395,6 +434,32 @@ describe('through the day', () => {
     vi.setSystemTime(new Date(2026, 10, 16, 12, 10));
     await unlock();
     expect(screen.getByRole('region', { name: 'Now' })).toHaveTextContent('Lunch');
+  });
+
+  it('ticks off the plan, and never makes a passed meal look eaten', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 12, 10));
+    const { user } = await unlock();
+    await user.click(screen.getByRole('button', { name: "I've done this: Lunch" }));
+    expect(await screen.findByRole('region', { name: 'Next up' })).toHaveTextContent('Tea with Maya');
+    goToHash('/routine');
+    const lunch = await screen.findByRole('button', { name: 'Done: Lunch' });
+    expect(lunch).toHaveAttribute('aria-pressed', 'true');
+    expect(lunch.closest('li')).toHaveTextContent(/Done at 12:10/);
+    // Breakfast's time has passed, but nobody said it was eaten.
+    const breakfast = screen.getByRole('button', { name: 'Done: Breakfast' });
+    expect(breakfast).toHaveAttribute('aria-pressed', 'false');
+    expect(breakfast.closest('li')).not.toHaveTextContent('Done at');
+    expect(screen.queryByRole('button', { name: 'Done: Dinner' })).not.toBeInTheDocument();
+    await user.click(lunch);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done: Lunch' })).toHaveAttribute('aria-pressed', 'false'));
+  });
+
+  it("mentions a birthday on the day, and says when someone is next here", async () => {
+    vi.setSystemTime(new Date(2027, 2, 14, 9, 0));
+    const { user } = await unlock();
+    await user.click(screen.getByRole('button', { name: /It's Maya's birthday today/ }));
+    expect(screen.getByText("It's Maya's birthday today!")).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Next with Maya' })).toHaveTextContent(/Tea with Maya\s*today at/);
   });
 
   it('does not ask for a finished routine again the same day', async () => {
@@ -1065,6 +1130,62 @@ describe('recording', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'mediaDevices');
     vi.unstubAllGlobals();
+  });
+
+  /** A microphone that hands over one chunk when stopped. */
+  function fakeMicrophone() {
+    const track = { stop: vi.fn() };
+    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        state = 'inactive';
+        mimeType = 'audio/webm';
+        ondataavailable: ((e: { data: Blob }) => void) | null = null;
+        onstop: (() => void) | null = null;
+        start() {
+          this.state = 'recording';
+        }
+        stop() {
+          this.state = 'inactive';
+          queueMicrotask(() => {
+            this.ondataavailable?.({ data: new Blob(['story'], { type: 'audio/webm' }) });
+            this.onstop?.();
+          });
+        }
+      },
+    );
+    return track;
+  }
+  type Saved = { id: string; stories?: Array<{ audio: { id: string } }> };
+  const storiesOf = async (backend: MemoryBackend, id: string) => (await backend.getAll<Saved>('memories')).find((m) => m.id === id)?.stories ?? [];
+
+  it('keeps a story told about a photo, even when they move on partway, and a helper can remove it', async () => {
+    const track = fakeMicrophone();
+    const { user, backend } = await unlockToSetup();
+    goToHash('/memories');
+    await user.click(await screen.findByRole('button', { name: 'Tell a story about this' }));
+    await user.click(await screen.findByRole('button', { name: "I've finished" }));
+    expect(await screen.findByText('Your story is saved here.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Your story from/ })).toBeInTheDocument();
+    expect(track.stop).toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Tell a story about this' }));
+    await screen.findByRole('button', { name: "I've finished" });
+    await user.click(screen.getByRole('button', { name: 'Next photo' }));
+    await waitFor(async () => expect(await storiesOf(backend, 'memory-beach')).toHaveLength(2));
+    expect(await storiesOf(backend, 'memory-garden')).toHaveLength(0);
+    // The recordings are kept, not swept away as unused, and go into backups.
+    const snapshot = await loadAppData(backend);
+    const { media } = await collectBackup(backend, snapshot);
+    for (const s of await storiesOf(backend, 'memory-beach')) expect(media.map((m) => m.id)).toContain(s.audio.id);
+
+    goToHash('/setup/memories/memory-beach');
+    await user.click((await screen.findAllByRole('button', { name: /^Remove story from/ }))[0]);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    expect(await storiesOf(backend, 'memory-beach')).toHaveLength(1);
   });
 
   it('says how to allow the microphone when the browser blocks it', async () => {

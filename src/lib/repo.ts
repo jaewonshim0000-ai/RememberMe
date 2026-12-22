@@ -58,7 +58,7 @@ export function mediaRefs(data: AppData): MediaId[] {
   data.home.spaces.forEach((s) => add(s.photo));
   data.contacts.forEach((c) => (add(c.photo), add(c.voice)));
   data.routines.forEach((r) => r.steps.forEach((s) => (add(s.photo), add(s.audio))));
-  data.memories.forEach((m) => (add(m.photo), add(m.audio)));
+  data.memories.forEach((m) => (add(m.photo), add(m.audio), m.stories?.forEach((s) => add(s.audio))));
   data.songs.forEach((s) => (add(s.photo), add(s.audio)));
   return Array.from(new Set(ids));
 }
@@ -79,7 +79,7 @@ export function stripMissingMedia(data: AppData, available: Set<MediaId>): AppDa
       ...r,
       steps: r.steps.map((s) => ({ ...s, photo: keep(s.photo), audio: keep(s.audio) })),
     })),
-    memories: data.memories.map((m) => ({ ...m, photo: keep(m.photo), audio: keep(m.audio) })),
+    memories: data.memories.map((m) => ({ ...m, photo: keep(m.photo), audio: keep(m.audio), stories: m.stories?.filter((s) => available.has(s.audio.id)) })),
     songs: data.songs.map((s) => ({ ...s, photo: keep(s.photo), audio: keep(s.audio) })),
   };
 }

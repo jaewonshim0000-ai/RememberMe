@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { daysLabel, finishedToday, isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
+import {
+  dayWords,
+  daysLabel,
+  finishedToday,
+  formatBirthday,
+  isBirthday,
+  nextWith,
+  pickForDay,
+  toggleDone,
+  isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
 import { noteUntil } from '../lib/schedule';
 import { demoAppData } from '../lib/seed';
 
@@ -47,7 +56,7 @@ describe('schedule', () => {
 
   it('shows what started in the last 30 minutes as now, until something newer starts', () => {
     const at = (h: number, m: number) => {
-      const { entry, isNow } = upNext(entries, data.routines, new Date(2026, 10, 15, h, m));
+      const { entry, isNow } = upNext(entries, new Date(2026, 10, 15, h, m));
       return [entry?.time, isNow];
     };
     expect(at(11, 59)).toEqual(['12:00', false]);
@@ -104,5 +113,55 @@ describe('noteUntil', () => {
 
   it('means tomorrow when the time has already passed today', () => {
     expect(noteUntil('08:15', now)).toBe(new Date(2026, 10, 15, 8, 15).getTime());
+  });
+});
+
+describe('ticking off the plan', () => {
+  it('counts only on the day, moves Next up on, and can be undone', () => {
+    const data = demoAppData();
+    const noon = new Date(2026, 10, 16, 12, 5);
+    const lunch = (s = data.schedule, now = noon) => todayEntries(s, [], now).find((e) => e.label === 'Lunch')!;
+    const ticked = toggleDone(data.schedule, lunch(), noon);
+    expect(lunch(ticked).doneAt).toBe(noon.getTime());
+    expect(upNext(todayEntries(ticked, [], noon), noon).entry?.label).toBe('Tea with Maya');
+    expect(lunch(ticked, new Date(2026, 10, 17, 12, 5)).doneAt).toBeNull();
+    expect(lunch(toggleDone(ticked, lunch(ticked), noon)).doneAt).toBeNull();
+  });
+});
+
+describe('people through the week', () => {
+  it('finds when someone is next in the plan, by whole name', () => {
+    const { schedule } = demoAppData();
+    const items = [
+      { id: 'a', time: '15:00', label: 'Tea with Maya', days: [4] },
+      { id: 'b', time: '10:00', label: "Sam's visit", days: [1] },
+    ];
+    const at = (name: string, day: number, h: number) => {
+      const now = new Date(2026, 10, day, h);
+      const next = nextWith(name, { ...schedule, items }, [], now);
+      return next && `${next.entry.label} ${dayWords(next.day, now)}`;
+    };
+    expect(at('Maya', 19, 9)).toBe('Tea with Maya today'); // Thursday
+    expect(at('maya', 18, 9)).toBe('Tea with Maya tomorrow');
+    expect(at('Maya', 16, 9)).toBe('Tea with Maya on Thursday');
+    expect(at('Sam', 15, 9)).toBe("Sam's visit tomorrow");
+    expect(at('May', 19, 9)).toBeNull();
+    expect(at('', 19, 9)).toBeNull();
+  });
+
+  it('knows birthdays without showing the year', () => {
+    expect(isBirthday('1970-03-14', new Date(2027, 2, 14, 9))).toBe(true);
+    expect(isBirthday('1970-03-14', new Date(2027, 2, 15))).toBe(false);
+    expect(isBirthday('1972-02-29', new Date(2027, 2, 1))).toBe(true);
+    expect(isBirthday(undefined, new Date())).toBe(false);
+    expect(formatBirthday('1972-02-29')).toMatch(/29/);
+    expect(formatBirthday('1972-02-29')).not.toMatch(/19|20/);
+  });
+
+  it("keeps the day's pick all day, then changes it", () => {
+    const pick = (day: number, h: number) => pickForDay(['a', 'b', 'c'], new Date(2026, 10, day, h));
+    expect(pick(16, 0)).toBe(pick(16, 23));
+    expect(new Set([pick(16, 9), pick(17, 9), pick(18, 9)]).size).toBe(3);
+    expect(pickForDay([], new Date())).toBeUndefined();
   });
 });

@@ -99,7 +99,8 @@ describe('Photo match', () => {
     await unlock(user);
     // Deal in order (no shuffle), so cards 1 and 2 are a pair, then 3 and 4, then 5 and 6.
     vi.spyOn(Math, 'random').mockReturnValue(0.999999);
-    await user.click(screen.getByRole('button', { name: /^Photo match/ }));
+    await user.click(screen.getByRole('button', { name: /^Things to do/ }));
+    await user.click(await screen.findByRole('button', { name: /^Photo match/ }));
     await screen.findByRole('heading', { name: 'Photo match' });
     expect(screen.getAllByRole('button', { name: /face down/ })).toHaveLength(6);
 
@@ -120,6 +121,34 @@ describe('Photo match', () => {
     await user.click(screen.getByRole('button', { name: 'More cards' }));
     expect(screen.getAllByRole('button', { name: /face down/ })).toHaveLength(8);
     await waitFor(async () => expect((await backend.getKV<{ gameCards: number }>('prefs'))?.gameCards).toBe(8));
+  });
+});
+
+describe('Things to do', () => {
+  it('shows the ending of a saying when asked, and hides it again for the next one', async () => {
+    const { user } = await renderSample();
+    await unlock(user);
+    goToHash('/sayings');
+    await screen.findByRole('heading', { name: 'Finish the saying' });
+    const words = () => document.querySelector('.saying')!.textContent!;
+    const first = words();
+    expect(first).toMatch(/…$/);
+    await user.click(screen.getByRole('button', { name: 'Show the ending' }));
+    expect(words()).toMatch(/\.$/);
+    await user.click(screen.getByRole('button', { name: 'Next saying' }));
+    expect(words()).toMatch(/…$/);
+    expect(words()).not.toBe(first);
+  });
+
+  it('credits breathing when it helps', async () => {
+    const { user, backend } = await renderSample();
+    await unlock(user);
+    await user.click(screen.getByRole('button', { name: /^Things to do/ }));
+    await user.click(await screen.findByRole('button', { name: /^Breathe with me/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('Get comfortable');
+    expect(await screen.findByText('Breathe in', undefined, { timeout: 4000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I feel better now' }));
+    await waitFor(async () => expect((await wellbeing(backend)).wins.slice(-1)[0]?.tools).toContain('breathe'));
   });
 });
 

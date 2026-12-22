@@ -92,6 +92,8 @@ export function demoAppData(): AppData {
           id: 'demo-maya-message',
           transcript: "Hi Mum, it's Maya, your daughter. You're Peggy, and you're at home with Biscuit. I love you, and I'll ring you later.",
         },
+        about: ['Lives ten minutes away, by the river.', 'She is a nurse at the hospital.', 'She has your curly hair, and your laugh.'],
+        birthday: '1970-03-14',
         order: 0,
       },
       {
@@ -105,6 +107,8 @@ export function demoAppData(): AppData {
           id: 'demo-sam-message',
           transcript: "Hello Mum, it's Sam, your son. You taught me to play the piano, remember? See you on Saturday for our walk.",
         },
+        about: ['Teaches music at a school in York.', 'Still plays the piano you gave him.'],
+        birthday: '1973-09-02',
         order: 1,
       },
       {
@@ -115,6 +119,7 @@ export function demoAppData(): AppData {
         phone: '07700 900789',
         primary: false,
         voice: null,
+        about: ['Comes in the mornings to help.', 'Makes a very good cup of tea.'],
         order: 2,
       },
     ],
@@ -189,6 +194,8 @@ export function demoAppData(): AppData {
           id: 'demo-memory-beach',
           transcript: 'Mum, remember Whitby? Sam dropped his ice cream, and a seagull swooped down and took it!',
         },
+        people: ['contact-maya', 'contact-sam'],
+        prompt: 'What is your favourite thing to do at the seaside?',
         order: 0,
       },
       {
@@ -205,6 +212,8 @@ export function demoAppData(): AppData {
         photo: { id: 'demo-piano', alt: 'An upright piano with sheet music and a vase of flowers on top' },
         caption: 'Teaching piano in the front room. So many happy scales.',
         audio: null,
+        people: ['contact-sam'],
+        prompt: 'Which tunes do you love to play?',
         order: 2,
       },
       {

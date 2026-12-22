@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Lock, Mic, Plus, Trash2, UserPlus } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, PhotoField, TextField } from '../../components/fields';
+import { AudioField, ListField, PhotoField, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { Photo } from '../../components/Photo';
 import { ShowBeforeUnlock, Switch } from '../../components/Switch';
@@ -145,6 +145,8 @@ export function SetupContact({ contactId }: { contactId: string }) {
     name: c.name.trim(),
     relationship: c.relationship.trim(),
     phone: c.phone.trim(),
+    about: (c.about ?? []).map((a) => a.trim()).filter(Boolean),
+    birthday: c.birthday || undefined,
   });
 
   const firstName = c.name.trim() || 'this person';
@@ -213,6 +215,28 @@ export function SetupContact({ contactId }: { contactId: string }) {
         <p className="field-hint">
           Record {c.name.trim() || 'them'} saying who they are and who the person is. For example: “{voiceExample(c, data.profile.preferredName)}”
           It plays from You and Family, only when tapped.
+        </p>
+      </Card>
+
+      <Card>
+        <ListField
+          label={`About ${c.name.trim() || 'this person'}`}
+          itemLabel="Fact"
+          addLabel="Add a fact"
+          items={c.about ?? []}
+          placeholder="For example: Lives by the park."
+          onChange={(about) => setContact({ about })}
+        />
+        <TextField
+          label="Birthday (optional)"
+          type="date"
+          hint="Today mentions it on the day. The year is never shown, so any year will do."
+          value={c.birthday ?? ''}
+          onChange={(birthday) => setContact({ birthday })}
+        />
+        <p className="field-hint">
+          These show on {c.name.trim() ? `${c.name.trim()}'s` : 'their'} own page in Family, only after unlock. If the plan mentions{' '}
+          {c.name.trim() || 'their name'}, the page also says when that is.
         </p>
       </Card>
 

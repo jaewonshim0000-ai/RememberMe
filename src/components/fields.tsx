@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Camera, Mic, Plus, Square, Trash2, Upload } from 'lucide-react';
 import { MAX_AUDIO_BYTES, prepareImage, recordingSupported } from '../lib/media';
-import { claimPlayback, releasePlayback } from '../lib/playback';
 import { useStore } from '../lib/store';
 import { dayName, daysLabel, WEEK } from '../lib/schedule';
 import type { AudioRef, Days, PhotoRef } from '../lib/types';
 import { Photo } from './Photo';
 import { AudioButton } from './Sound';
+import { DEFAULT_MAX_RECORDING_SECONDS, useRecorder } from './useRecorder';
 
 export function Field({ label, hint, children, id }: { label: ReactNode; hint?: ReactNode; children: ReactNode; id: string }) {
   return (
@@ -55,6 +55,41 @@ export function DaysField({ days, what, onChange }: { days: Days | undefined; wh
   );
 }
 
+/** Any number of short choices, each on or off. */
+export function ChoiceField({
+  label,
+  options,
+  chosen,
+  onChange,
+}: {
+  label: string;
+  options: Array<{ id: string; label: string }>;
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <p className="field-label" id={id}>
+        {label}
+      </p>
+      <div className="segmented" role="group" aria-labelledby={id}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className="segment"
+            aria-pressed={chosen.includes(o.id)}
+            onClick={() => onChange(chosen.includes(o.id) ? chosen.filter((x) => x !== o.id) : [...chosen, o.id])}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TextField({
   label,
   value,
@@ -71,7 +106,7 @@ export function TextField({
   onChange: (v: string) => void;
   hint?: ReactNode;
   placeholder?: string;
-  type?: 'text' | 'tel' | 'time' | 'password';
+  type?: 'text' | 'tel' | 'time' | 'date' | 'password';
   maxLength?: number;
   autoComplete?: string;
   inputMode?: 'text' | 'tel' | 'numeric';
@@ -272,8 +307,6 @@ export function PhotoField({
   );
 }
 
-const DEFAULT_MAX_RECORDING_SECONDS = 60;
-
 /** Record or choose a short recording, with its words as a text alternative. */
 export function AudioField({
   label,
@@ -297,113 +330,14 @@ export function AudioField({
   /** Word used on the Play and Remove buttons, e.g. "music". */
   noun?: string;
 }) {
-  const { addMedia } = useStore();
   const inputRef = useRef<HTMLInputElement>(null);
-  const recRef = useRef<{ recorder: MediaRecorder; stream: MediaStream; timer: number } | null>(null);
   const transcriptId = useId();
-  const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  /** Claimed while recording so other sounds, and background music, stay quiet. */
-  const playbackRef = useRef<symbol | null>(null);
-
-  const cleanupRecording = () => {
-    if (playbackRef.current) {
-      releasePlayback(playbackRef.current);
-      playbackRef.current = null;
-    }
-    const r = recRef.current;
-    if (!r) return;
-    window.clearInterval(r.timer);
-    r.stream.getTracks().forEach((t) => t.stop());
-    recRef.current = null;
-  };
-
-  useEffect(
-    () => () => {
-      const r = recRef.current;
-      if (r) {
-        r.recorder.onstop = null;
-        if (r.recorder.state !== 'inactive') r.recorder.stop();
-        cleanupRecording();
-      }
-    },
-    [],
-  );
-
-  const store = async (blob: Blob) => {
-    if (blob.size > maxBytes) {
-      setError(`That file is too large. Please choose one under ${Math.round(maxBytes / (1024 * 1024))} MB.`);
-      return;
-    }
-    setBusy(true);
-    try {
-      const id = await addMedia(blob);
-      onChangeRef.current({ id, transcript: valueRef.current?.transcript ?? '' });
-    } catch {
-      setError("The recording couldn't be saved on this device.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const startRecording = async () => {
-    setError(null);
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      const reason = e instanceof DOMException ? e.name : '';
-      setError(
-        reason === 'NotAllowedError'
-          ? "The microphone is blocked. Allow the microphone for this site in the browser's settings, then try again. You can also choose an audio file."
-          : reason === 'NotFoundError'
-            ? 'No microphone was found on this device. You can choose an audio file instead.'
-            : "The microphone isn't available. You can choose an audio file instead.",
-      );
-      return;
-    }
-    let recorder: MediaRecorder;
-    try {
-      recorder = new MediaRecorder(stream);
-    } catch {
-      stream.getTracks().forEach((t) => t.stop());
-      setError("Recording isn't supported here. You can choose an audio file instead.");
-      return;
-    }
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
-    };
-    recorder.onstop = () => {
-      const type = recorder.mimeType || chunks[0]?.type || 'audio/webm';
-      cleanupRecording();
-      setRecording(false);
-      if (chunks.length) store(new Blob(chunks, { type }));
-    };
-    const started = Date.now();
-    const timer = window.setInterval(() => {
-      const s = Math.floor((Date.now() - started) / 1000);
-      setSeconds(s);
-      if (s >= maxSeconds && recorder.state === 'recording') recorder.stop();
-    }, 250);
-    recRef.current = { recorder, stream, timer };
-    playbackRef.current = claimPlayback(stopRecording);
-    setSeconds(0);
-    setRecording(true);
-    recorder.start();
-  };
-
-  function stopRecording() {
-    const r = recRef.current;
-    if (r && r.recorder.state !== 'inactive') r.recorder.stop();
-  }
+  const { recording, seconds, busy, error, setError, start, stop, store } = useRecorder({
+    maxBytes,
+    maxSeconds,
+    otherwise: 'choose an audio file',
+    onSaved: (id) => onChange({ id, transcript: value?.transcript ?? '' }),
+  });
 
   const chooseFile = async (file: File | undefined) => {
     if (inputRef.current) inputRef.current.value = '';
@@ -446,7 +380,7 @@ export function AudioField({
           <span>
             Recording… {seconds}s of {maxSeconds}s
           </span>
-          <button type="button" className="btn btn-danger btn-md" onClick={stopRecording}>
+          <button type="button" className="btn btn-danger btn-md" onClick={stop}>
             <Square size={22} strokeWidth={2.5} aria-hidden />
             <span>Stop</span>
           </button>
@@ -454,7 +388,7 @@ export function AudioField({
       ) : (
         <div className="button-row">
           {recordingSupported() ? (
-            <button type="button" className="btn btn-secondary btn-md" onClick={startRecording} disabled={busy}>
+            <button type="button" className="btn btn-secondary btn-md" onClick={start} disabled={busy}>
               <Mic size={22} strokeWidth={2.5} aria-hidden />
               <span>Record</span>
             </button>

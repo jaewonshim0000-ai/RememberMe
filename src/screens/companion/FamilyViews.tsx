@@ -1,15 +1,17 @@
-import { Phone, Users } from 'lucide-react';
+import { Cake, CalendarHeart, ChevronRight, Phone, Users } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { backTarget, withFrom } from '../../app/paths';
 import { PhoneCallButton } from '../../components/PhoneCall';
 import { Photo } from '../../components/Photo';
 import { AudioButton } from '../../components/Sound';
-import { Button, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
+import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import type { Contact } from '../../lib/types';
 import { DemoCallView } from '../locked/LockedViews';
 import { formatPhone } from '../../lib/phone';
 import { noteUse } from '../../lib/activity';
+import { dayWords, formatBirthday, formatTime, isBirthday, nextWith } from '../../lib/schedule';
+import { useNow } from '../../lib/useNow';
 
 export function sortContacts(contacts: Contact[]): Contact[] {
   return [...contacts].sort((a, b) => Number(b.primary) - Number(a.primary) || a.order - b.order);
@@ -73,6 +75,7 @@ export function FamilyFull() {
                   {c.phone ? <span className="contact-phone">{formatPhone(c.phone)}</span> : null}
                 </span>
                 <span className="sr-only">More about {c.name}</span>
+                <ChevronRight className="contact-card-more" size={28} strokeWidth={2.5} aria-hidden />
               </button>
               <VoiceMessageButton contact={c} />
               <CallAction contact={c} />
@@ -81,6 +84,65 @@ export function FamilyFull() {
         </ul>
       )}
     </Screen>
+  );
+}
+
+/** Everything that makes this person familiar: when they're next here, who they are, and photos of them. */
+function AboutThem({ contact }: { contact: Contact }) {
+  const { data } = useStore();
+  const { navigate } = useNav();
+  const now = useNow();
+  const name = contact.name.trim() || 'them';
+  const next = nextWith(contact.name, data.schedule, data.routines, now);
+  const about = (contact.about ?? []).map((a) => a.trim()).filter(Boolean);
+  const birthday = formatBirthday(contact.birthday);
+  const photos = data.memories.filter((m) => m.photo && m.people?.includes(contact.id));
+
+  return (
+    <>
+      {next ? (
+        <section className="next-with" aria-label={`Next with ${name}`}>
+          <CalendarHeart size={34} strokeWidth={2.25} aria-hidden />
+          <p>
+            <b>{next.entry.label}</b>
+            <span>
+              {dayWords(next.day, now)} at {formatTime(next.entry.time)}
+            </span>
+          </p>
+        </section>
+      ) : null}
+      {about.length || birthday ? (
+        <Card>
+          <h2 className="card-title">About {name}</h2>
+          {about.length ? (
+            <ul className="landmarks about-list">
+              {about.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          ) : null}
+          {birthday ? (
+            <p className="contact-birthday">
+              <Cake size={26} strokeWidth={2.5} aria-hidden />
+              {isBirthday(contact.birthday, now) ? <b>It's {name}'s birthday today!</b> : <span>Birthday: {birthday}</span>}
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
+      {photos.length ? (
+        <Card>
+          <h2 className="card-title">Photos with {name}</h2>
+          <div className="photo-pair">
+            {photos.map((m) => (
+              <button key={m.id} type="button" className="photo-pair-item" onClick={() => navigate(`/memories/${m.id}`)}>
+                <Photo photo={m.photo && { id: m.photo.id, alt: '' }} />
+                <span>{m.title || 'A photo'}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+    </>
   );
 }
 
@@ -116,6 +178,7 @@ export function ContactDetail() {
             </div>
             <VoiceMessageButton contact={contact} />
             <CallAction contact={contact} />
+            <AboutThem contact={contact} />
           </Stack>
         </>
       )}

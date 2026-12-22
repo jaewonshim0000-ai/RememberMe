@@ -32,6 +32,8 @@ export const TOOL_LABELS: Record<ToolId, string> = {
   needs: 'I need…',
   card: 'Help card',
   game: 'Photo match',
+  sayings: 'Finish the saying',
+  breathe: 'Breathe with me',
   chat: 'Have a chat',
 };
 
@@ -65,7 +67,9 @@ export function toolForRoute(route: Pick<Route, 'name' | 'tile'>): ToolId | null
     case 'card':
       return 'card';
     case 'game':
-      return 'game';
+    case 'sayings':
+    case 'breathe':
+      return route.name;
     case 'chat':
       return 'chat';
     case 'call':

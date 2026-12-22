@@ -20,7 +20,10 @@ export type RouteName =
   | 'welcome'
   | 'needs'
   | 'card'
+  | 'play'
   | 'game'
+  | 'sayings'
+  | 'breathe'
   | 'chat'
   | 'start'
   | 'not-found';
@@ -96,11 +99,14 @@ export function parseRoute(rawPath: string): Route {
       if (parts.length === 2) return { ...base, name: 'routine-play', id: b };
       return { ...base, name: 'not-found' };
     case 'memories':
-      return parts.length === 1 ? { ...base, name: 'memories' } : { ...base, name: 'not-found' };
+      return parts.length <= 2 ? { ...base, name: 'memories', id: b } : { ...base, name: 'not-found' };
     case 'music':
       return parts.length === 1 ? { ...base, name: 'music' } : { ...base, name: 'not-found' };
+    case 'play':
     case 'game':
-      return parts.length === 1 ? { ...base, name: 'game' } : { ...base, name: 'not-found' };
+    case 'sayings':
+    case 'breathe':
+      return parts.length === 1 ? { ...base, name: a } : { ...base, name: 'not-found' };
     case 'chat':
       return parts.length === 1 ? { ...base, name: 'chat' } : { ...base, name: 'not-found' };
     case 'setup': {

@@ -979,6 +979,14 @@ img {
   --wide-tile: var(--game);
   background: var(--game-bg);
 }
+.wide-tile-sayings {
+  --wide-tile: var(--memories);
+  background: var(--memories-bg);
+}
+.wide-tile-breathe {
+  --wide-tile: var(--home);
+  background: var(--home-bg);
+}
 .wide-tile-chat {
   --wide-tile: var(--chat);
   background: var(--chat-bg);
@@ -1708,8 +1716,25 @@ div.photo-hotspot {
   color: #6b6d76;
 }
 
-.schedule-row.is-earlier .schedule-label {
-  text-decoration: line-through;
+.schedule-done {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--routine-ink);
+}
+
+.schedule-tick {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--routine);
+  cursor: pointer;
 }
 
 .schedule-row.is-next {
@@ -4597,4 +4622,263 @@ div.photo-hotspot {
   border-radius: 18px;
   font-size: 1.25rem;
   text-decoration: none;
+}
+
+/* ---------- Today's photo and birthdays ---------- */
+
+.photo-of-day {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 22px;
+  background: var(--memories-bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.photo-of-day-img {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 12rem;
+  object-fit: cover;
+  border: none;
+  border-radius: 0;
+}
+
+.photo-of-day-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0 14px 16px;
+}
+
+.photo-of-day > svg {
+  margin-right: 14px;
+}
+
+.birthday-row {
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+.birthday-row .link-row-thumb {
+  background: #fff;
+  color: var(--music);
+}
+.birthday-row .list-button-sub {
+  color: inherit;
+}
+
+/* ---------- A person's page ---------- */
+
+.contact-card-more {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.next-with {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--routine-bg);
+  color: var(--routine-ink);
+}
+.next-with svg {
+  flex-shrink: 0;
+}
+.next-with b,
+.next-with span {
+  display: block;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+.next-with span {
+  font-size: 1.25rem;
+}
+
+.contact-birthday {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+}
+
+.photo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.photo-pair-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.photo-pair-item .photo {
+  width: 100%;
+  height: 7.5rem;
+  object-fit: cover;
+  border: none;
+  border-radius: 16px;
+}
+
+/* ---------- Memories: who is in it, and stories ---------- */
+
+.memory-filters .segment {
+  flex: 0 1 auto;
+}
+.memory-filters .segment[aria-pressed='true'] {
+  background: var(--memories);
+  border-color: var(--memories);
+}
+
+.memory-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.memory-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 3.5rem;
+  padding: 4px 18px 4px 4px;
+  border: 2px solid var(--family);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--family-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.memory-person .photo {
+  width: 3rem;
+  height: 3rem;
+  border: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.btn-love {
+  background: var(--surface);
+  border-color: var(--music);
+  color: var(--music-ink);
+}
+.btn-love svg {
+  color: var(--music);
+}
+.btn-love[aria-pressed='true'] {
+  background: var(--music-bg);
+}
+
+.memory-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--memories-bg);
+}
+
+.memory-talk-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--memories-ink);
+}
+
+.story-recording {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.story-recording p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.story-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.story-row .sound {
+  flex: 1;
+}
+
+/* ---------- Things to do ---------- */
+
+.saying {
+  padding: 28px 22px;
+  border-radius: 24px;
+  background: var(--surface);
+  font-size: 2rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.saying:focus {
+  outline: none;
+  box-shadow: none;
+}
+.saying b {
+  display: block;
+  color: var(--game-ink);
+}
+
+.breath {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 21rem;
+}
+
+.breath-circle {
+  width: 19rem;
+  height: 19rem;
+  max-width: 100%;
+  border-radius: 50%;
+  background: #b9d6f5;
+  transform: scale(0.6);
+}
+.breath-in {
+  transform: scale(1);
+  transition: transform 4s ease-in-out;
+}
+.breath-out {
+  transition: transform 6s ease-in-out;
+}
+
+.breath-words {
+  position: absolute;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--home-ink);
+}
+
+/* Without movement the words alone set the pace. */
+@media (prefers-reduced-motion: reduce) {
+  .breath-circle {
+    transform: none;
+  }
 }

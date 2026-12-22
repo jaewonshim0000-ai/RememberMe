@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { AudioField, ChoiceField, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { Photo } from '../../components/Photo';
+import { AudioButton } from '../../components/Sound';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
+import { formatDate } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Memory } from '../../lib/types';
 import { SetupPage, useDraft } from './common';
@@ -85,6 +87,7 @@ export function SetupMemoryEdit({ memoryId }: { memoryId: string }) {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const isNew = !data.memories.some((m) => m.id === draft.id);
   const set = (patch: Partial<Memory>) => setDraft((d) => ({ ...d, ...patch }));
+  const people = data.contacts.filter((c) => c.name.trim());
 
   return (
     <SetupPage
@@ -93,7 +96,7 @@ export function SetupMemoryEdit({ memoryId }: { memoryId: string }) {
       backPath="/setup/memories"
       backLabel="Back to Memories setup"
       onSave={async () => {
-        const memory: Memory = { ...draft, title: draft.title.trim(), caption: draft.caption.trim() };
+        const memory: Memory = { ...draft, title: draft.title.trim(), caption: draft.caption.trim(), prompt: draft.prompt?.trim() };
         const memories = data.memories.some((m) => m.id === memory.id)
           ? data.memories.map((m) => (m.id === memory.id ? memory : m))
           : [...data.memories, memory];
@@ -105,11 +108,45 @@ export function SetupMemoryEdit({ memoryId }: { memoryId: string }) {
         <PhotoField label="Photo" value={draft.photo} defaultAlt={draft.title.trim() || 'A family photo'} onChange={(photo) => set({ photo })} />
         <TextField label="Title" hint='For example: "Whitby beach, 1978".' value={draft.title} onChange={(v) => set({ title: v })} maxLength={80} />
         <TextArea label="Caption (optional)" value={draft.caption} onChange={(v) => set({ caption: v })} rows={2} maxLength={300} />
+        {people.length ? (
+          <ChoiceField
+            label="Who is in it?"
+            options={people.map((c) => ({ id: c.id, label: c.name.trim() }))}
+            chosen={draft.people ?? []}
+            onChange={(ids) => set({ people: ids })}
+          />
+        ) : null}
+        <TextField
+          label="Something to talk about (optional)"
+          hint="An easy question with no wrong answer, for example “What do you like about the sea?” Leave empty to use one of ours."
+          value={draft.prompt ?? ''}
+          onChange={(prompt) => set({ prompt })}
+          maxLength={120}
+        />
       </Card>
       <Card>
         <AudioField label="A short recording (optional)" value={draft.audio} onChange={(audio) => set({ audio })} />
         <p className="field-hint">A story told by the person or someone they love. It only plays when someone taps Play.</p>
       </Card>
+      {draft.stories?.length ? (
+        <Card>
+          <h2 className="card-title">Stories they've told</h2>
+          <p className="field-hint">Recorded in Memories, in their own voice.</p>
+          {draft.stories.map((s) => (
+            <div key={s.audio.id} className="story-row">
+              <AudioButton audio={s.audio} label={`Play story from ${formatDate(new Date(s.at))}`} showTranscript={false} />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Remove story from ${formatDate(new Date(s.at))}`}
+                onClick={() => set({ stories: draft.stories?.filter((x) => x !== s) })}
+              >
+                <Trash2 size={22} strokeWidth={2.5} aria-hidden />
+              </button>
+            </div>
+          ))}
+        </Card>
+      ) : null}
       {!isNew ? (
         <Button variant="danger" size="md" icon={Trash2} onClick={() => setConfirmRemove(true)}>
           Remove this memory
@@ -118,7 +155,7 @@ export function SetupMemoryEdit({ memoryId }: { memoryId: string }) {
       {confirmRemove ? (
         <ConfirmDialog
           title="Remove this memory?"
-          body={<p>The photo, caption and recording will be removed from this phone.</p>}
+          body={<p>The photo, caption and every recording and story will be removed from this phone.</p>}
           confirmLabel="Remove memory"
           danger
           onCancel={() => setConfirmRemove(false)}

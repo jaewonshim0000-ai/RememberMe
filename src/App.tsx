@@ -39,6 +39,7 @@ import { SetupInsights } from './screens/setup/SetupInsights';
 import { SetupChat } from './screens/setup/SetupChat';
 import { GameView } from './screens/companion/GameView';
 import { ChatView } from './screens/companion/ChatView';
+import { BreatheView, PlayView, SayingsView } from './screens/companion/PlayViews';
 import { noteUse } from './lib/activity';
 import { toolForRoute } from './lib/wellbeing';
 
@@ -220,11 +221,17 @@ function ScreenSwitch() {
     case 'routine-play':
       return <RoutinePlayer key={route.id} />;
     case 'memories':
-      return <MemoriesView />;
+      return <MemoriesView key={route.id ?? 'all'} />;
     case 'music':
       return <MusicView />;
+    case 'play':
+      return <PlayView />;
     case 'game':
       return <GameView />;
+    case 'sayings':
+      return <SayingsView />;
+    case 'breathe':
+      return <BreatheView />;
     case 'chat':
       return <ChatView />;
     case 'setup':

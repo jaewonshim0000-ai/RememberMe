@@ -45,9 +45,10 @@ On Android, help doesn't wait for the app to be opened:
 Once unlocked, RememberMe becomes a daily companion:
 
 - **Today** — the day's plan, with guided, step-by-step routines.
-- **Family** — photos, names, voice messages and one-tap calls.
-- **Memories** — favourite photos and the stories behind them.
+- **Family** — photos, names, voice messages and one-tap calls. Each person has a page with a few facts about them, their birthday, photos of them, and when they're next in the plan.
+- **Memories** — favourite photos and the stories behind them. Browse by who is in them, mark the ones they love, and record their own stories about each photo. Today shows a different photo each day.
 - **Music** — their favourite songs, ready to play.
+- **Things to do** — besides Photo match, old sayings to finish together and a slow breathing circle for anxious moments.
 - **Photo match** — a relaxed pairs game using their own family photos. No timer, no score and no way to lose.
 - **Read aloud** — Home, You, routines, memories and the help screens can be spoken in a clear voice.
 - **Have a chat** *(optional)* — a friendly voice companion powered by Claude. Tap to talk, and the reply appears in large text and is spoken. If they mention pain, a fall or feeling unsafe, a button to call their trusted person appears straight away.

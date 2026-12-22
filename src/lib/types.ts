@@ -88,6 +88,10 @@ export interface Contact {
    * they are, e.g. "Hi Mum, it's Maya, your daughter. You're Peggy…".
    */
   voice: AudioRef | null;
+  /** Short facts about them, e.g. "Lives in Leeds with Tom and the twins." */
+  about?: string[];
+  /** "YYYY-MM-DD". Only the day and month are ever shown. */
+  birthday?: string;
   order: number;
 }
 
@@ -100,6 +104,8 @@ export interface ScheduleItem {
   time: string;
   label: string;
   days?: Days;
+  /** When it was last ticked off (ms since epoch). Only counts on that day. */
+  doneAt?: number;
 }
 
 /** A note for today ("You're at the dentist…", "Maya is coming at 2"), shown until a set time. */
@@ -161,7 +167,20 @@ export interface Memory {
   photo: PhotoRef | null;
   caption: string;
   audio: AudioRef | null;
+  /** Contacts who are in it, by id. Ids of people since removed are ignored. */
+  people?: string[];
+  /** Something to talk about while looking at it. Blank means one of the app's own. */
+  prompt?: string;
+  /** The person tapped "I love this one". */
+  loved?: boolean;
+  /** Stories the person has told about it, in their own voice, oldest first. */
+  stories?: Story[];
   order: number;
+}
+
+export interface Story {
+  audio: AudioRef;
+  at: number;
 }
 
 /**
@@ -227,6 +246,8 @@ export type ToolId =
   | 'needs'
   | 'card'
   | 'game'
+  | 'sayings'
+  | 'breathe'
   | 'chat';
 
 export interface ToolUse {

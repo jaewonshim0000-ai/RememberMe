@@ -111,7 +111,7 @@ export function GameView() {
   );
 
   return (
-    <Screen tone="game" top={<TopBar back={{ label: 'Back to Today', onClick: () => navigate('/today') }} />} label="Photo match">
+    <Screen tone="game" top={<TopBar back={{ label: 'Back to Things to do', short: 'Back', onClick: () => navigate('/play') }} />} label="Photo match">
       {done ? (
         <div className="game-stars">
           <Stars />

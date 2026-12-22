@@ -11,7 +11,7 @@ RememberMe is a phone-first app that a person living with dementia sets up toget
 - **Help before unlock.** If they can't get past RememberMe's lock, four large, clear choices appear: **Home, Family, You, Routine**. Each one shows only what the person and their Helper chose to share. On Android, help is available straight from the phone's lock screen through a notification.
 - **"I need…" board.** Big picture buttons ("I'm cold", "I'm thirsty", "I'm in pain", "Please help me") that show full screen and can speak aloud, so they can tell someone nearby what they need.
 - **Help card.** A full-screen card to show a stranger, with a short message and a Call button for their trusted person.
-- **Daily companion.** After unlocking: today's routine with guided steps, family with photos and voice messages, memories, favourite music, and **Photo match**, a gentle pairs game with their own photos. It has no timer, no score and no way to lose.
+- **Daily companion.** After unlocking: today's routine with guided steps, family with photos and voice messages, memories, favourite music, and gentle things to do. Plan items can be ticked off, so "Have I had lunch?" has an answer. Memories can be browsed by who is in them, and the person can record their own stories about each photo. **Photo match** is a pairs game with their own photos, with no timer, no score and no way to lose; there are also old sayings to finish and a slow breathing circle.
 - **Have a chat.** An optional voice companion built on Claude. Tap to talk, and the reply appears in large text and is spoken. If they mention pain, a fall or feeling unsafe, a Call button for their trusted person appears.
 - **What helps.** An "I feel better now" button records which tools the person used in the previous 30 minutes. Helper setup charts this over 30 days and 8 weeks, so families can see what actually calms and orients their person.
 
@@ -55,6 +55,6 @@ RememberMe is a phone-first app that a person living with dementia sets up toget
 
 - **Testing with real people** living with memory difficulties and their care partners, and changing the design based on what we learn.
 - **Richer daily routines:** gentle reminders when something is about to start.
-- **Deeper people, places, memories and music,** such as more details for each person and life-story albums.
+- **Deeper places and music,** and life-story albums built from the stories people record.
 - **More languages,** and an iPhone version.
 - **Optional sync between family members' phones**, so several Helpers can keep things up to date while the data stays private.
