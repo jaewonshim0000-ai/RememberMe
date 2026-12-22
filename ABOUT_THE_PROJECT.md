@@ -54,7 +54,7 @@ RememberMe is a phone-first app that a person living with dementia sets up toget
 ## What's next for RememberMe
 
 - **Testing with real people** living with memory difficulties and their care partners, and changing the design based on what we learn.
-- **Richer daily routines:** weekday schedules and gentle reminders.
+- **Richer daily routines:** gentle reminders when something is about to start.
 - **Deeper people, places, memories and music,** such as more details for each person and life-story albums.
 - **More languages,** and an iPhone version.
 - **Optional sync between family members' phones**, so several Helpers can keep things up to date while the data stays private.

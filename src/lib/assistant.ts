@@ -161,7 +161,7 @@ export function aboutThem(data: AppData, now: Date): string {
 
   const note = data.schedule.note;
   if (note && note.text.trim() && now.getTime() < note.until) lines.push(`Today's note from their family: ${note.text.trim()}`);
-  const plan = todayEntries(data.schedule, data.routines).map((e) => {
+  const plan = todayEntries(data.schedule, data.routines, now).map((e) => {
     const at = minutesOf(e.time);
     return `${Number.isNaN(at) ? e.time : clockForClaude(at)} ${e.label}`;
   });

@@ -408,6 +408,43 @@ describe('through the day', () => {
     expect(screen.queryByRole('button', { name: 'Start: Get ready to go out' })).not.toBeInTheDocument();
   });
 
+  it('shows a plan item only on the days the helper chose', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 14, 0)); // Monday
+    const { user } = await unlock();
+    expect(screen.getByRole('region', { name: 'Next up' })).toHaveTextContent('Tea with Maya');
+    goToHash('/setup/routine');
+    await user.click(await screen.findByText('Every day', { selector: '[aria-label="Days for Tea with Maya: Every day"]' }));
+    const days = screen.getByRole('group', { name: 'Days for Tea with Maya' });
+    await user.click(within(days).getByRole('button', { name: 'Thursday' }));
+    expect(within(days).getByRole('button', { name: 'Every day' })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    goToHash('/today');
+    expect(await screen.findByRole('region', { name: 'Next up' })).toHaveTextContent('Dinner');
+    goToHash('/family');
+    vi.setSystemTime(new Date(2026, 10, 19, 14, 0)); // Thursday
+    goToHash('/today');
+    expect(await screen.findByRole('region', { name: 'Next up' })).toHaveTextContent('Tea with Maya');
+  });
+
+  it('keeps a routine to its days, but still lets the person start it on others', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 9, 30)); // Monday
+    const { user } = await unlock();
+    goToHash('/setup/routine/routine-go-out');
+    await user.click(await screen.findByText('Every day', { selector: 'summary' }));
+    await user.click(screen.getByRole('button', { name: 'Tuesday' }));
+    await user.click(screen.getByRole('button', { name: 'Wednesday' }));
+    await user.click(screen.getByRole('button', { name: 'Tuesday' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved');
+    goToHash('/setup/routine');
+    expect(await screen.findByRole('button', { name: /Get ready to go out.*Wed$/ })).toBeInTheDocument();
+    goToHash('/routine');
+    expect(await screen.findByRole('region', { name: 'Next up' })).toHaveTextContent('Walk to the park');
+    // Its time is for Wednesdays, so it isn't shown on a Monday.
+    expect(screen.getByRole('button', { name: /Get ready to go out.*4 steps$/ })).toBeInTheDocument();
+  });
+
   it('starts a routine from the beginning when it was paused on another day', async () => {
     vi.setSystemTime(new Date(2026, 10, 16, 9, 0));
     const { user } = await unlock();

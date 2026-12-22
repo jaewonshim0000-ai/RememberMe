@@ -26,7 +26,7 @@ export function SetupHub() {
       Icon: Clock,
       colour: '#2C7A4B',
       label: 'Routine',
-      hint: 'Today’s plan, a note for today, step-by-step routines',
+      hint: 'The plan for each day, a note for today, step-by-step routines',
     },
     {
       path: '/setup/memories',

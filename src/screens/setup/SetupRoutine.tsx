@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { AudioField, DaysField, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { ShowBeforeUnlock } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
-import { formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil, pausedStep } from '../../lib/schedule';
+import { daysLabel, formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil, pausedStep } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Approvals, Routine, RoutineStep, Schedule } from '../../lib/types';
 import { SectionTitle, SetupPage, useDraft } from './common';
@@ -120,40 +120,47 @@ export function SetupRoutine() {
         />
       </Card>
 
-      <SectionTitle>Today’s plan (only after unlock)</SectionTitle>
+      <SectionTitle>The plan (only after unlock)</SectionTitle>
       <Card>
         {s.items.length === 0 ? <p className="field-hint">Nothing planned yet.</p> : null}
         {s.items.map((item, i) => (
-          <div key={item.id} className="schedule-edit-row">
-            <label className="sr-only" htmlFor={`time-${item.id}`}>
-              Time for item {i + 1}
-            </label>
-            <input
-              id={`time-${item.id}`}
-              className={`input input-time${item.label.trim() && !isValidTime(item.time) ? ' is-invalid' : ''}`}
-              type="time"
-              value={item.time}
-              onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, time: e.target.value } : x)) })}
+          <div key={item.id} className="schedule-edit-item">
+            <div className="schedule-edit-row">
+              <label className="sr-only" htmlFor={`time-${item.id}`}>
+                Time for item {i + 1}
+              </label>
+              <input
+                id={`time-${item.id}`}
+                className={`input input-time${item.label.trim() && !isValidTime(item.time) ? ' is-invalid' : ''}`}
+                type="time"
+                value={item.time}
+                onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, time: e.target.value } : x)) })}
+              />
+              <label className="sr-only" htmlFor={`label-${item.id}`}>
+                What happens at item {i + 1}
+              </label>
+              <input
+                id={`label-${item.id}`}
+                className="input"
+                value={item.label}
+                placeholder="For example: Lunch"
+                maxLength={80}
+                onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, label: e.target.value } : x)) })}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Remove ${item.label || `item ${i + 1}`}`}
+                onClick={() => setSchedule({ items: s.items.filter((x) => x.id !== item.id) })}
+              >
+                <Trash2 size={22} strokeWidth={2.5} aria-hidden />
+              </button>
+            </div>
+            <DaysField
+              days={item.days}
+              what={item.label.trim() || `item ${i + 1}`}
+              onChange={(days) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, days } : x)) })}
             />
-            <label className="sr-only" htmlFor={`label-${item.id}`}>
-              What happens at item {i + 1}
-            </label>
-            <input
-              id={`label-${item.id}`}
-              className="input"
-              value={item.label}
-              placeholder="For example: Lunch"
-              maxLength={80}
-              onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, label: e.target.value } : x)) })}
-            />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`Remove ${item.label || `item ${i + 1}`}`}
-              onClick={() => setSchedule({ items: s.items.filter((x) => x.id !== item.id) })}
-            >
-              <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-            </button>
           </div>
         ))}
         {invalid ? (
@@ -162,13 +169,13 @@ export function SetupRoutine() {
           </p>
         ) : null}
         <Button size="md" icon={Plus} onClick={() => setSchedule({ items: [...s.items, { id: newId('item'), time: '12:00', label: '' }] })}>
-          Add to today’s plan
+          Add to the plan
         </Button>
       </Card>
 
       <SectionTitle>Step-by-step routines</SectionTitle>
       <Card>
-        <p className="field-hint">Saved separately. A routine with a time also appears in today’s plan.</p>
+        <p className="field-hint">Saved separately. A routine with a time also appears in the plan.</p>
         <div className="stack stack-sm">
           {data.routines.map((r) => (
             <button key={r.id} type="button" className="list-button" onClick={() => navigate(`/setup/routine/${r.id}`)}>
@@ -176,7 +183,7 @@ export function SetupRoutine() {
                 <span>{r.title || 'Untitled routine'}</span>
                 <span className="list-button-sub">
                   {r.steps.length} {r.steps.length === 1 ? 'step' : 'steps'}
-                  {r.scheduleTime ? ` · ${formatTime(r.scheduleTime)}` : ' · no set time'}
+                  {r.scheduleTime ? ` · ${formatTime(r.scheduleTime)} · ${daysLabel(r.days)}` : ' · no set time'}
                 </span>
               </span>
               <ChevronRight size={26} strokeWidth={2.5} aria-hidden />
@@ -263,6 +270,7 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
               </Button>
             ) : null}
           </div>
+          {draft.scheduleTime !== null ? <DaysField days={draft.days} what="this routine" onChange={(days) => set({ days })} /> : null}
         </div>
         {paused !== null ? (
           <Notice icon={RotateCcw}>

@@ -127,7 +127,7 @@ export function Today() {
   const { data } = useStore();
   const { navigate, lock, flash } = useNav();
   const now = useNow();
-  const entries = todayEntries(data.schedule, data.routines);
+  const entries = todayEntries(data.schedule, data.routines, now);
   const { entry: next, isNow } = upNext(entries, data.routines, now);
   const part = partOfDay(now);
   const name = data.profile.preferredName.trim();

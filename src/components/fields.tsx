@@ -3,7 +3,8 @@ import { Camera, Mic, Plus, Square, Trash2, Upload } from 'lucide-react';
 import { MAX_AUDIO_BYTES, prepareImage, recordingSupported } from '../lib/media';
 import { claimPlayback, releasePlayback } from '../lib/playback';
 import { useStore } from '../lib/store';
-import type { AudioRef, PhotoRef } from '../lib/types';
+import { dayName, daysLabel, WEEK } from '../lib/schedule';
+import type { AudioRef, Days, PhotoRef } from '../lib/types';
 import { Photo } from './Photo';
 import { AudioButton } from './Sound';
 
@@ -20,6 +21,37 @@ export function Field({ label, hint, children, id }: { label: ReactNode; hint?: 
       ) : null}
       {children}
     </div>
+  );
+}
+
+/** Which days something happens on, folded away until opened. Choosing none, or all seven, means every day. */
+export function DaysField({ days, what, onChange }: { days: Days | undefined; what: string; onChange: (days: Days | undefined) => void }) {
+  const chosen = days ?? [];
+  const toggle = (day: number) => {
+    const next = WEEK.filter((d) => (d === day ? !chosen.includes(d) : chosen.includes(d)));
+    onChange(next.length === 0 || next.length === WEEK.length ? undefined : next);
+  };
+  return (
+    <details className="days-field">
+      <summary aria-label={`Days for ${what}: ${daysLabel(days)}`}>{daysLabel(days)}</summary>
+      <div className="segmented" role="group" aria-label={`Days for ${what}`}>
+        <button type="button" className="segment" aria-pressed={!chosen.length} onClick={() => onChange(undefined)}>
+          Every day
+        </button>
+        {WEEK.map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="segment"
+            aria-pressed={chosen.includes(d)}
+            aria-label={dayName(d, 'long')}
+            onClick={() => toggle(d)}
+          >
+            {dayName(d, 'short')}
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }
 

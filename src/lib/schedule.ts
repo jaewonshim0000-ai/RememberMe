@@ -1,4 +1,4 @@
-import type { Routine, Schedule } from './types';
+import type { Days, Routine, Schedule } from './types';
 
 /**
  * The interface is written in English, so dates and times use the reader's
@@ -27,14 +27,33 @@ export function minutesOf(time: string): number {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
-/** Today's schedule: plain items plus routines that have a scheduled time. */
-export function todayEntries(schedule: Schedule, routines: Routine[]): TodayEntry[] {
+/** The days in the order they're shown, from Monday. */
+export const WEEK: Days = [1, 2, 3, 4, 5, 6, 0];
+
+export function dayName(day: number, style: 'long' | 'short'): string {
+  return new Date(2000, 0, 2 + day).toLocaleDateString(LOCALE, { weekday: style }); // 2 January 2000 was a Sunday
+}
+
+/** "Every day", or "Mon, Thu". */
+export function daysLabel(days: Days | undefined): string {
+  if (!days?.length) return 'Every day';
+  return WEEK.filter((d) => days.includes(d))
+    .map((d) => dayName(d, 'short'))
+    .join(', ');
+}
+
+export function isOnDay(days: Days | undefined, now: Date): boolean {
+  return !days?.length || days.includes(now.getDay());
+}
+
+/** Today's schedule: plain items plus routines that have a scheduled time, on the days they're for. */
+export function todayEntries(schedule: Schedule, routines: Routine[], now: Date): TodayEntry[] {
   const entries: TodayEntry[] = [
     ...schedule.items
-      .filter((i) => isValidTime(i.time) && i.label.trim())
+      .filter((i) => isValidTime(i.time) && i.label.trim() && isOnDay(i.days, now))
       .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null })),
     ...routines
-      .filter((r) => r.scheduleTime && isValidTime(r.scheduleTime) && r.title.trim())
+      .filter((r) => r.scheduleTime && isValidTime(r.scheduleTime) && r.title.trim() && isOnDay(r.days, now))
       .map((r) => ({
         key: `routine-${r.id}`,
         time: r.scheduleTime as string,

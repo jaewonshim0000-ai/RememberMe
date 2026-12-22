@@ -2868,9 +2868,45 @@ div.photo-hotspot {
   align-items: center;
 }
 
+/* The time gets its own line, so what happens isn't cut off on a phone. */
+.schedule-edit-row {
+  flex-wrap: wrap;
+}
+
 .schedule-edit-row .input-time {
-  min-width: 7.5rem;
-  flex-shrink: 0;
+  flex: 1 0 100%;
+}
+
+.schedule-edit-row .input:not(.input-time) {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.schedule-edit-item + .schedule-edit-item {
+  padding-top: 12px;
+  border-top: 2px solid var(--line);
+}
+
+.days-field summary {
+  display: list-item;
+  padding: 12px 4px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.days-field .segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: 8px;
+}
+
+.days-field .segment {
+  padding: 8px 4px;
+}
+
+.days-field .segment:first-child {
+  grid-column: 1 / -1;
 }
 
 .photo-field {

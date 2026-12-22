@@ -1,15 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { finishedToday, isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
+import { daysLabel, finishedToday, isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
 import { noteUntil } from '../lib/schedule';
 import { demoAppData } from '../lib/seed';
 
 describe('schedule', () => {
   const data = demoAppData();
-  const entries = todayEntries(data.schedule, data.routines);
+  const entries = todayEntries(data.schedule, data.routines, new Date(2026, 10, 15));
 
   it('merges plain items and timed routines in time order', () => {
     expect(entries.map((e) => e.time)).toEqual(['08:00', '08:30', '10:00', '10:30', '12:00', '15:00', '18:00', '21:30']);
     expect(entries.find((e) => e.time === '10:00')).toMatchObject({ label: 'Get ready to go out', routineId: 'routine-go-out' });
+  });
+
+  it('keeps items and routines to their days, and shows those without days every day', () => {
+    const schedule = {
+      lockedCue: '',
+      note: null,
+      items: [
+        { id: 'a', time: '09:00', label: 'Breakfast' },
+        { id: 'b', time: '15:00', label: 'Tea with Maya', days: [4] },
+        { id: 'c', time: '16:00', label: 'Post', days: [] },
+      ],
+    };
+    const routines = [{ ...data.routines[0], scheduleTime: '10:00', days: [0, 6] }];
+    const labels = (day: number) => todayEntries(schedule, routines, new Date(2026, 10, day)).map((e) => e.label);
+    expect(labels(16)).toEqual(['Breakfast', 'Post']); // Monday
+    expect(labels(19)).toEqual(['Breakfast', 'Tea with Maya', 'Post']); // Thursday
+    expect(labels(22)).toEqual(['Breakfast', 'Get ready to go out', 'Post']); // Sunday
+  });
+
+  it('names the days in week order, from Monday', () => {
+    expect(daysLabel(undefined)).toBe('Every day');
+    expect(daysLabel([])).toBe('Every day');
+    expect(daysLabel([0, 4, 1])).toBe('Mon, Thu, Sun');
   });
 
   it('finds the next entry at or after now', () => {
@@ -60,6 +83,7 @@ describe('schedule', () => {
     const list = todayEntries(
       { lockedCue: '', note: null, items: [{ id: 'a', time: '25:00', label: 'Bad' }, { id: 'b', time: '09:00', label: '  ' }, { id: 'c', time: '09:00', label: 'Ok' }] },
       [],
+      new Date(2026, 10, 15),
     );
     expect(list.map((e) => e.label)).toEqual(['Ok']);
     expect(isValidTime('9:00')).toBe(false);

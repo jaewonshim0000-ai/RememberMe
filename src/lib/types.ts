@@ -91,11 +91,15 @@ export interface Contact {
   order: number;
 }
 
+/** Days of the week, 0 (Sunday) to 6 (Saturday). Missing or empty means every day. */
+export type Days = number[];
+
 export interface ScheduleItem {
   id: string;
   /** Local time, "HH:MM" (24-hour). */
   time: string;
   label: string;
+  days?: Days;
 }
 
 /** A note for today ("You're at the dentist…", "Maya is coming at 2"), shown until a set time. */
@@ -130,6 +134,8 @@ export interface Routine {
   title: string;
   /** Optional local schedule, "HH:MM". Shown in today's schedule when set. */
   scheduleTime: string | null;
+  /** The days `scheduleTime` applies to. */
+  days?: Days;
   steps: RoutineStep[];
   progress: RoutineProgress | null;
   order: number;

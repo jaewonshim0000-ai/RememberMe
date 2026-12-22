@@ -5,7 +5,7 @@ import { backTarget, withFrom } from '../../app/paths';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
 import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
-import { formatDate, formatTime, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, upNext } from '../../lib/schedule';
+import { formatDate, formatTime, isOnDay, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, upNext } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Routine } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
@@ -16,7 +16,7 @@ export function RoutineFull() {
   const { route, navigate } = useNav();
   const now = useNow();
   const back = backTarget(route);
-  const entries = todayEntries(data.schedule, data.routines);
+  const entries = todayEntries(data.schedule, data.routines, now);
   const { entry: next, isNow } = upNext(entries, data.routines, now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
@@ -86,7 +86,10 @@ export function RoutineFull() {
 
 function RoutineStartRow({ routine, isNext, onOpen }: { routine: Routine; isNext: boolean; onOpen: () => void }) {
   const total = routine.steps.length;
-  const paused = pausedStep(routine, useNow());
+  const now = useNow();
+  const paused = pausedStep(routine, now);
+  // On other days its time would suggest it's planned for today.
+  const time = routine.scheduleTime && isOnDay(routine.days, now) ? ` · ${formatTime(routine.scheduleTime)}` : '';
   const photo = routine.steps.find((s) => s.photo)?.photo ?? null;
   return (
     <button type="button" className={`routine-row${isNext ? ' is-next' : ''}`} onClick={onOpen}>
@@ -98,7 +101,7 @@ function RoutineStartRow({ routine, isNext, onOpen }: { routine: Routine; isNext
         <span className="routine-row-sub">
           {paused !== null
             ? `Paused at step ${paused + 1} of ${total}`
-            : `${total} ${total === 1 ? 'step' : 'steps'}${routine.scheduleTime ? ` · ${formatTime(routine.scheduleTime)}` : ''}`}
+            : `${total} ${total === 1 ? 'step' : 'steps'}${time}`}
         </span>
       </span>
       <span className="routine-row-go" aria-hidden>
@@ -221,7 +224,7 @@ export function RoutinePlayer() {
     const name = data.profile.preferredName.trim();
     // What comes next today, leaving out the routine just finished.
     const after = nextUp(
-      stillToDo(todayEntries(data.schedule, data.routines), data.routines, now).filter((e) => e.routineId !== routine.id),
+      stillToDo(todayEntries(data.schedule, data.routines, now), data.routines, now).filter((e) => e.routineId !== routine.id),
       now,
     );
     const afterRoutine = after?.routineId ? data.routines.find((r) => r.id === after.routineId) : undefined;
