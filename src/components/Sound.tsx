@@ -7,32 +7,26 @@ import type { MediaId } from '../lib/types';
 import { useMediaUrl } from './Photo';
 
 /**
- * Plays a stored recording only when tapped. Shows the words as a text
- * alternative, and explains clearly when sound is blocked or missing.
+ * Plays a stored recording only when tapped. The words appear with it as a text
+ * alternative, and it says clearly when sound is blocked or missing.
  */
 export function AudioButton({
   audio,
   label = 'Play recording',
-  variant = 'secondary',
+  look = 'btn btn-secondary btn-lg btn-block',
+  icon: Icon = Play,
   showTranscript = true,
   transcriptLabel = 'What it says:',
-  name,
   onPlay,
-  className,
-  round = false,
 }: {
   audio: { id: MediaId; transcript: string };
   label?: string;
-  variant?: 'primary' | 'secondary';
-  /** Extra classes for the button, for screens with their own colours. */
-  className?: string;
-  /** A round, icon-only button; its words become its name. */
-  round?: boolean;
+  /** Classes for the button. The person's pages use "big big-fill" and the like. */
+  look?: string;
+  icon?: typeof Play;
   showTranscript?: boolean;
-  /** Label before the text alternative, e.g. "About this music:". */
+  /** Label before the text alternative, e.g. "What Maya says:". */
   transcriptLabel?: string;
-  /** What is playing, so screen readers hear "Play The Riverside Waltz" rather than just "Play". */
-  name?: string;
   /** Called when playing starts, e.g. to note a family voice message for "What helps". */
   onPlay?: () => void;
 }) {
@@ -40,6 +34,7 @@ export function AudioButton({
   const elRef = useRef<HTMLAudioElement | null>(null);
   const tokenRef = useRef<symbol | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [heard, setHeard] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const stop = useCallback(() => {
@@ -59,6 +54,7 @@ export function AudioButton({
     stop();
     elRef.current = null;
     setProblem(null);
+    setHeard(false);
   }, [media.url, stop]);
 
   const start = async () => {
@@ -75,6 +71,7 @@ export function AudioButton({
     }
     tokenRef.current = claimPlayback(stop);
     setPlaying(true);
+    setHeard(true);
     onPlay?.();
     try {
       await elRef.current.play();
@@ -85,36 +82,26 @@ export function AudioButton({
   };
 
   const unavailable = media.status === 'missing';
-  const words = playing ? 'Stop' : label;
 
   return (
-    <div className={`sound${round ? ' sound-round' : ''}`}>
+    <div className="sound">
       <button
         type="button"
-        className={
-          round
-            ? `btn-round${className ? ` ${className}` : ''}`
-            : `btn btn-${variant} btn-lg btn-block${className ? ` ${className}` : ''}`
-        }
+        className={look}
         onClick={playing ? stop : start}
         disabled={unavailable || media.status === 'loading'}
         aria-pressed={playing}
-        aria-label={name ? `${words}: ${name}` : round ? words : undefined}
       >
-        {playing ? (
-          <Square size={round ? 22 : 24} fill="currentColor" strokeWidth={2} aria-hidden />
-        ) : (
-          <Play size={round ? 22 : 24} fill="currentColor" strokeWidth={2} aria-hidden />
-        )}
-        {round ? null : <span>{words}</span>}
+        {playing ? <Square size={30} strokeWidth={2.4} aria-hidden /> : <Icon size={30} strokeWidth={2.4} aria-hidden />}
+        <span>{playing ? 'Stop' : label}</span>
       </button>
-      {unavailable ? <p className="sound-note">This recording is missing. The words are below.</p> : null}
+      {unavailable ? <p className="sound-note">This recording is missing.</p> : null}
       {problem ? (
         <p className="sound-note" role="alert">
           {problem}
         </p>
       ) : null}
-      {showTranscript && audio.transcript ? (
+      {showTranscript && audio.transcript && (heard || unavailable) ? (
         <p className="transcript">
           <span className="transcript-label">{transcriptLabel} </span>“{audio.transcript}”
         </p>
@@ -130,17 +117,13 @@ export function AudioButton({
  */
 export function ReadAloudButton({
   text,
-  variant = 'secondary',
-  label = 'Read aloud',
-  className,
-  block = true,
+  label = 'Read it to me',
+  look = 'big big-line',
 }: {
   text: string;
-  variant?: 'primary' | 'secondary';
   label?: string;
-  /** Extra classes for the button, for screens with their own colours. */
-  className?: string;
-  block?: boolean;
+  /** Classes for the button. */
+  look?: string;
 }) {
   const { data } = useStore();
   const [speaking, setSpeaking] = useState(false);
@@ -176,13 +159,8 @@ export function ReadAloudButton({
   };
 
   return (
-    <button
-      type="button"
-      className={`btn btn-${variant} btn-lg${block ? ' btn-block' : ''}${className ? ` ${className}` : ''}`}
-      onClick={speaking ? stop : speak}
-      aria-pressed={speaking}
-    >
-      {speaking ? <Square size={26} strokeWidth={2.5} aria-hidden /> : <Volume2 size={26} strokeWidth={2.5} aria-hidden />}
+    <button type="button" className={look} onClick={speaking ? stop : speak} aria-pressed={speaking}>
+      {speaking ? <Square size={30} strokeWidth={2.4} aria-hidden /> : <Volume2 size={30} strokeWidth={2.4} aria-hidden />}
       <span>{speaking ? 'Stop reading' : label}</span>
     </button>
   );

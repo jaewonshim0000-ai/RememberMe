@@ -119,7 +119,9 @@ public class LockWatchAdmin extends DeviceAdminReceiver {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setSilent(true)
+            // Both needed for the screen to open (tried on Android 16): its own group, so Android doesn't fold it in
+            // with the always-there "Tap for help", and no setSilent. The channel already has no sound or vibration.
+            .setGroup(CHANNEL)
             .setTimeoutAfter(SEQUENCE_GAP_MS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build();

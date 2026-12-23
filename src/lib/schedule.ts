@@ -1,4 +1,4 @@
-import type { Days, Routine, Schedule } from './types';
+import type { Contact, Days, PhotoRef, Routine, Schedule } from './types';
 
 /**
  * The interface is written in English, so dates and times use the reader's
@@ -13,9 +13,16 @@ export interface TodayEntry {
   time: string;
   label: string;
   routineId: string | null;
+  /** Steps to follow to get ready for it, or null when there are none left to do. */
+  prepId: string | null;
   /** When it was done today, or null. */
   doneAt: number | null;
+  /** How long it counts as happening now. */
+  minutes: number;
 }
+
+/** For anything the Helper hasn't given a length. */
+export const USUAL_MINUTES = 30;
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -50,10 +57,11 @@ export function isOnDay(days: Days | undefined, now: Date): boolean {
 
 /** Today's schedule: plain items plus routines that have a scheduled time, on the days they're for. */
 export function todayEntries(schedule: Schedule, routines: Routine[], now: Date): TodayEntry[] {
+  const toPrepare = (id: string | undefined) => routines.find((r) => r.id === id && r.steps.length && !finishedToday(r, now))?.id ?? null;
   const entries: TodayEntry[] = [
     ...schedule.items
       .filter((i) => isValidTime(i.time) && i.label.trim() && isOnDay(i.days, now))
-      .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null, doneAt: i.doneAt && isToday(i.doneAt, now) ? i.doneAt : null })),
+      .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null, prepId: toPrepare(i.routineId), doneAt: i.doneAt && isToday(i.doneAt, now) ? i.doneAt : null, minutes: i.minutes ?? USUAL_MINUTES })),
     ...routines
       .filter((r) => r.scheduleTime && isValidTime(r.scheduleTime) && r.title.trim() && isOnDay(r.days, now))
       .map((r) => ({
@@ -61,7 +69,9 @@ export function todayEntries(schedule: Schedule, routines: Routine[], now: Date)
         time: r.scheduleTime as string,
         label: r.title.trim(),
         routineId: r.id,
+        prepId: null,
         doneAt: finishedToday(r, now) ? (r.progress?.updatedAt ?? null) : null,
+        minutes: USUAL_MINUTES,
       })),
   ];
   return entries.sort((x, y) => minutesOf(x.time) - minutesOf(y.time) || x.label.localeCompare(y.label));
@@ -105,11 +115,23 @@ export function toggleDone(schedule: Schedule, entry: TodayEntry, now: Date): Sc
 
 const wordsOf = (text: string) => ` ${text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `;
 
+/** Everyone whose name is in the words of a plan item, e.g. Maya for "Tea with Maya". */
+export function peopleIn<T extends Pick<Contact, 'name'>>(label: string, contacts: readonly T[]): T[] {
+  return contacts.filter((c) => c.name.trim() && wordsOf(label).includes(wordsOf(c.name)));
+}
+
+/** A picture for something in the plan: the routine's own, or else who it's with. */
+export function entryPhoto(entry: TodayEntry | null, routines: Routine[], contacts: Contact[]): PhotoRef | null {
+  if (!entry) return null;
+  const steps = routines.find((r) => r.id === entry.routineId)?.steps ?? [];
+  return (steps.find((s) => s.photo) ?? peopleIn(entry.label, contacts).find((c) => c.photo))?.photo ?? null;
+}
+
 /** The next thing in the coming week whose words include this person's name, e.g. "Tea with Maya". */
 // ponytail: matches names in the plan's words, so "Tea with my daughter" isn't found. Link items to people if that's not enough.
 export function nextWith(name: string, schedule: Schedule, routines: Routine[], now: Date): { entry: TodayEntry; day: Date } | null {
   if (!name.trim()) return null;
-  const mine = (e: TodayEntry) => wordsOf(e.label).includes(wordsOf(name));
+  const mine = (e: TodayEntry) => peopleIn(e.label, [{ name }]).length > 0;
   for (let i = 0; i < 7; i++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
     const entries = todayEntries(schedule, routines, i ? day : now).filter(mine);
@@ -151,33 +173,41 @@ export function pickForDay<T>(items: readonly T[], now: Date): T | undefined {
   return items[day % items.length];
 }
 
-/** How long an entry counts as happening now. */
-// ponytail: entries have no end time, so all get 30 minutes. Add a length to entries if that's wrong for some.
-const NOW_MINUTES = 30;
-
-/** What to point the person to: the latest entry that has just started, or else the next one. */
+/** What to point the person to: the latest entry still going on, or else the next one. */
 export function upNext(entries: TodayEntry[], now: Date): { entry: TodayEntry | null; isNow: boolean } {
   const left = stillToDo(entries);
   const current = now.getHours() * 60 + now.getMinutes();
   const started = left
     .filter((e) => {
       const ago = current - minutesOf(e.time);
-      return ago >= 0 && ago < NOW_MINUTES;
+      return ago >= 0 && ago < e.minutes;
     })
     .pop();
   return started ? { entry: started, isNow: true } : { entry: nextUp(left, now), isNow: false };
+}
+
+/** "3:00", as a clock on the wall shows it, with nothing after it to puzzle over. For the person's own screens. */
+export function plainTime(time: string | Date): string {
+  const mins = typeof time === 'string' ? minutesOf(time) : time.getHours() * 60 + time.getMinutes();
+  if (Number.isNaN(mins)) return String(time);
+  return `${Math.floor(mins / 60) % 12 || 12}:${String(mins % 60).padStart(2, '0')}`;
 }
 
 /** Formats "HH:MM" in the reader's locale, e.g. "12:00 pm" or "12:00". */
 export function formatTime(time: string): string {
   const mins = minutesOf(time);
   if (Number.isNaN(mins)) return time;
-  const d = new Date(2000, 0, 1, Math.floor(mins / 60), mins % 60);
-  return d.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+  return formatClock(new Date(2000, 0, 1, Math.floor(mins / 60), mins % 60));
 }
 
 export function formatClock(now: Date): string {
-  return now.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+  // A space that never breaks, so "10:00 AM" stays on one line.
+  return now.toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
+}
+
+/** "18 November". */
+export function formatMonthDay(now: Date): string {
+  return now.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
 }
 
 export function formatDate(now: Date): string {

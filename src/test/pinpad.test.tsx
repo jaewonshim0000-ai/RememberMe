@@ -14,7 +14,7 @@ describe('PinPad', () => {
     expect(onSubmit).toHaveBeenCalledWith('1234');
     expect(screen.getByRole('status')).toHaveTextContent('Checking');
     await act(async () => release());
-    expect(screen.getByRole('img', { name: '0 of 4 numbers entered' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '0 of 4 numbers typed' })).toBeInTheDocument();
     expect(screen.getByRole('status')).not.toHaveTextContent('Checking');
   });
 
@@ -23,7 +23,7 @@ describe('PinPad', () => {
     render(<PinPad length={6} onSubmit={async () => ({ message: 'Nope.', shake: true })} />);
     for (const d of '123456') await user.click(screen.getByRole('button', { name: d }));
     expect(await screen.findByText('Nope.')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '0 of 6 numbers entered' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '0 of 6 numbers typed' })).toBeInTheDocument();
   });
 
   it('asks for every number when Enter is pressed early, and deletes one at a time', async () => {
@@ -32,7 +32,7 @@ describe('PinPad', () => {
     render(<PinPad length={4} onSubmit={onSubmit} />);
     await user.keyboard('12');
     await user.keyboard('{Backspace}');
-    expect(screen.getByRole('img', { name: '1 of 4 numbers entered' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '1 of 4 numbers typed' })).toBeInTheDocument();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('status')).toHaveTextContent('Enter all 4 numbers.');
     expect(onSubmit).not.toHaveBeenCalled();

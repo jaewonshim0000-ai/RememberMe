@@ -1,0 +1,41 @@
+# Taps through the real iPhone app in a simulator (.github/workflows/iphone.yml).
+# Covers what the other tests can't: saving to the phone's own files, checking a
+# PIN, and everything still being there after the app is closed.
+# "Help" is on Today by day and by night, so this works at any hour.
+appId: com.familiarplace.app
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'RememberMe'
+- takeScreenshot: 01-welcome
+- tapOn: '.*Look around first.*'
+- extendedWaitUntil:
+    visible: 'Hello, Peggy'
+    timeout: 30000
+- takeScreenshot: 02-lock
+- tapOn: 'I need help'
+- assertVisible: 'Need a hand, Peggy\?'
+- takeScreenshot: 03-help
+- tapOn: 'Try my numbers again'
+
+# Closed and opened again: the family must still be there.
+- stopApp
+- launchApp:
+    stopApp: false
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Hello, Peggy'
+    timeout: 30000
+- tapOn: '2'
+- tapOn: '5'
+- tapOn: '8'
+- tapOn: '0'
+- extendedWaitUntil:
+    visible: 'Help'
+    timeout: 15000
+- takeScreenshot: 04-today
+- tapOn: 'Help'
+- tapOn: 'Family'
+- tapOn: '.*Maya.*'
+- assertVisible: "Hear Maya's message"
+- takeScreenshot: 05-maya

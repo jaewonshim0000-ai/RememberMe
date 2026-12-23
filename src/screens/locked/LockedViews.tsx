@@ -1,17 +1,14 @@
-import { ArrowLeft, Clock, Heart, House, IdCard, KeyRound, Lock, MessageSquareText, Phone, PhoneOff, UserRound, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { MusicCornerScope } from '../../app/music';
 import type { Flash } from '../../app/nav';
+import { Big, Foot, LockNote, Page, Title } from '../../components/Page';
+import { CallButton, Calling } from '../../components/PhoneCall';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
-import { TileGrid } from '../../components/TileGrid';
-import { Button, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
+import { supportTiles, Tiles } from '../../components/Tiles';
+import { useTodayNote } from '../../components/TodayNote';
+import { noteUse } from '../../lib/activity';
 import type { LockedPhoto, LockedPreview } from '../../lib/preview';
 import type { TileId } from '../../lib/types';
-import { PhoneCallButton } from '../../components/PhoneCall';
-import { TodayNoteCard } from '../../components/TodayNote';
-import { FeelBetterButton } from '../../components/FeelBetter';
-import { noteUse } from '../../lib/activity';
 
 /**
  * Limited views shown while RememberMe is locked.
@@ -31,20 +28,11 @@ export interface LockedProps {
   flash?: Flash;
   /** In the setup preview, a call never leaves the app, even in phone mode. */
   previewMode?: boolean;
-  /** Opens another screen that is safe while locked (the "I need…" board, the help card). */
+  /** Opens another screen that is safe while locked (the "I need…" board, the message). */
   openPath?: (path: string) => void;
 }
 
 export function LockedExperience(props: LockedProps) {
-  // Locked screens, and previews of them, never show the music button.
-  return (
-    <MusicCornerScope show={false}>
-      <LockedScreen {...props} />
-    </MusicCornerScope>
-  );
-}
-
-function LockedScreen(props: LockedProps) {
   switch (props.screen) {
     case 'home':
       return <LockedHome {...props} />;
@@ -53,7 +41,7 @@ function LockedScreen(props: LockedProps) {
     case 'you':
       return <LockedYou {...props} />;
     case 'routine':
-      return <LockedRoutine {...props} />;
+      return <LockedDay {...props} />;
     case 'call':
       return <LockedCall {...props} />;
     default:
@@ -61,262 +49,163 @@ function LockedScreen(props: LockedProps) {
   }
 }
 
-function LockedStatus() {
+/** The two buttons under the pictures on Help, locked or not. */
+export function HelpActions({ onCard, onNeeds }: { onCard: () => void; onNeeds: () => void }) {
   return (
-    <div className="locked-status">
-      <Lock size={18} strokeWidth={2.5} aria-hidden />
-      <span>Phone locked · private info hidden</span>
+    <div className="help-actions">
+      <button type="button" className="big help-need" onClick={onNeeds}>
+        I need…
+      </button>
+      <button type="button" className="big help-show" onClick={onCard}>
+        Show someone a message
+      </button>
     </div>
   );
 }
 
-/** The help screen's three big buttons under the four pictures, locked or not. */
-export function HelpActions({
-  onCard,
-  onNeeds,
-  name,
-}: {
-  onCard: () => void;
-  onNeeds: () => void;
-  name?: string | null;
-}) {
-  return (
-    <div className="stack stack-md help-actions">
-      <button type="button" className="btn btn-xl btn-block btn-card" onClick={onCard}>
-        <IdCard size={30} strokeWidth={2.5} aria-hidden />
-        <span>Show someone a message</span>
-      </button>
-      <button type="button" className="btn btn-xl btn-block btn-needs" onClick={onNeeds}>
-        <MessageSquareText size={30} strokeWidth={2.5} aria-hidden />
-        <span>I need…</span>
-      </button>
-      <FeelBetterButton name={name} backLabel="Back to help" />
-    </div>
-  );
-}
-
-/** Only photos in the preview's allowlist may appear on the locked tiles. */
+/** Only photos in the preview's allowlist may appear. */
 function approved(preview: LockedPreview, photo: LockedPhoto | null | undefined): LockedPhoto | null {
   return photo && preview.mediaIds.includes(photo.id) ? photo : null;
 }
 
-function LockedHelp({ preview, go, onTryPin, flash, openPath }: LockedProps) {
+/** Calls the person approved for before unlock, if calling them is allowed. */
+function CallThem({ preview, go, previewMode, card = false }: LockedProps & { card?: boolean }) {
+  const c = preview.contact;
+  if (!c?.call) return null;
+  const photo = approved(preview, c.photo);
   return (
-    <Screen top={<LockedStatus />} label="Get help">
-      <Heading sub="Choose one picture.">Need a hand?</Heading>
-      {flash === 'auto-help' ? (
-        <Notice tone="ok" icon={Heart}>
-          Having trouble unlocking? That's okay. These can help.
-        </Notice>
+    <CallButton
+      call={previewMode ? { mode: 'demo' } : c.call}
+      name={c.name}
+      photo={card && photo ? <Photo photo={{ id: photo.id, alt: '' }} kind="person" /> : undefined}
+      onDemo={() => go('call')}
+    />
+  );
+}
+
+const FLASH_WORDS = {
+  'auto-help': "Having trouble with your numbers? That's okay. These can help.",
+  private: 'That stays private until you type your numbers. You can see these now.',
+};
+
+function LockedHelp(props: LockedProps) {
+  const { preview, go, onTryPin, flash, openPath } = props;
+  const { name } = preview.you;
+  const note = useTodayNote(preview.note);
+  return (
+    <Page tint="help" label="Get help" className="help">
+      <Title>Need a hand{name ? `, ${name}` : ''}?</Title>
+      {note ? (
+        <p className="strip" role="note" aria-label="A note for today">
+          {note}
+        </p>
       ) : null}
-      {flash === 'private' ? (
-        <Notice tone="private" icon={Lock}>
-          That's private until the phone is unlocked. Here is what you can see now.
-        </Notice>
+      {!note || flash === 'auto-help' || flash === 'private' ? (
+        <p className="help-sub">{flash === 'auto-help' || flash === 'private' ? FLASH_WORDS[flash] : 'Choose one of these.'}</p>
       ) : null}
-      <TodayNoteCard note={preview.note} />
-      <TileGrid
+      <CallThem {...props} card />
+      <Tiles
+        label="Home, Family, You and My day"
+        tiles={supportTiles({ home: approved(preview, preview.home.photo), family: approved(preview, preview.contact?.photo), you: approved(preview, preview.you.photo) })}
         onOpen={go}
-        photos={{
-          home: approved(preview, preview.home.photo),
-          family: approved(preview, preview.contact?.photo),
-          you: approved(preview, preview.you.photo),
-        }}
       />
-      {openPath ? <HelpActions onCard={() => openPath('/card')} onNeeds={() => openPath('/needs')} name={preview.you.name} /> : null}
+      {openPath ? <HelpActions onCard={() => openPath('/card')} onNeeds={() => openPath('/needs')} /> : null}
       {onTryPin ? (
-        <button type="button" className="btn btn-secondary btn-lg btn-block btn-try-pin" onClick={onTryPin}>
-          <KeyRound size={26} strokeWidth={2.5} aria-hidden />
-          <span>Try my numbers again</span>
-        </button>
+        <Big look="plain" className="help-try" onClick={onTryPin}>
+          Try my numbers again
+        </Big>
       ) : null}
-    </Screen>
+    </Page>
   );
 }
 
-const DETAIL_ICONS: Record<TileId, typeof House> = { home: House, family: Users, you: UserRound, routine: Clock };
-
-function LockedDetail({ tile, title, go, children }: { tile: TileId; title: string; go: LockedProps['go']; children: ReactNode }) {
+function LockedDetail(props: LockedProps & { tint: 'home' | 'family' | 'you' | 'day'; label: string; foot?: ReactNode; note?: string; children: ReactNode }) {
+  const { go, tint, label, foot, note, children } = props;
   return (
-    <Screen tone={tile} top={<TopBar back={{ label: 'Back to help', onClick: () => go('help') }} />}>
-      <Heading icon={DETAIL_ICONS[tile]}>{title}</Heading>
-      <Stack>{children}</Stack>
-    </Screen>
-  );
-}
-
-/** Loads a photo only if its media id is in the preview's allowlist. */
-function ApprovedPhoto({
-  preview,
-  photo,
-  kind = 'scene',
-  name,
-}: {
-  preview: LockedPreview;
-  photo: LockedPhoto | null;
-  kind?: 'person' | 'scene';
-  name?: string;
-}) {
-  if (!photo || !preview.mediaIds.includes(photo.id)) return null;
-  return <Photo photo={photo} kind={kind} name={name} className={kind === 'person' ? 'photo-portrait' : 'photo-wide'} />;
-}
-
-function NothingShared({ message, preview, go }: { message: string; preview: LockedPreview; go: LockedProps['go'] }) {
-  return (
-    <>
-      <Notice tone="private" icon={Lock}>
-        {message}
-      </Notice>
-      {preview.contact ? (
-        <Button variant="call" icon={Users} onClick={() => go('family')}>
-          Go to Family
-        </Button>
-      ) : null}
-      <Button icon={ArrowLeft} onClick={() => go('help')}>
-        Back to help
-      </Button>
-    </>
+    <Page tint={tint} label={label} back={{ label: 'Back to help', onClick: () => go('help') }}>
+      {children}
+      <Foot>
+        {foot}
+        {note ? <LockNote>{note}</LockNote> : null}
+        <CallThem {...props} />
+      </Foot>
+    </Page>
   );
 }
 
 function LockedHome(props: LockedProps) {
-  const { preview, go } = props;
-  const { photo, cue } = preview.home;
+  const { photo, cue } = props.preview.home;
+  const shown = approved(props.preview, photo);
   return (
-    <LockedDetail tile="home" title="Home" go={go}>
-      {!photo && !cue ? (
-        <NothingShared
-          preview={preview}
-          go={go}
-          message="Nothing about home has been shared for the locked screen yet. Unlock the phone to see Home."
-        />
-      ) : (
-        <>
-          <ApprovedPhoto preview={preview} photo={photo} />
-          {cue ? <p className="big-cue">{cue}</p> : null}
-          {cue ? <ReadAloudButton text={cue} block={false} className="btn-pill btn-tone-outline" /> : null}
-          <Notice tone="private" icon={Lock}>
-            Unlock the phone to see the full address in Home.
-          </Notice>
-        </>
-      )}
+    <LockedDetail {...props} tint="home" label="Home" note={shown || cue ? 'The address shows after your numbers.' : 'Home shows after your numbers.'}>
+      {shown ? <Photo photo={shown} className="page-photo is-tall" /> : null}
+      <Title className={cue ? 'cue' : undefined}>{cue ?? 'Home'}</Title>
+      {cue ? <ReadAloudButton text={cue} /> : null}
     </LockedDetail>
   );
 }
 
-function callLabel(name: string | null) {
-  return name ? `Call ${name}` : 'Call';
-}
-
 function LockedFamily(props: LockedProps) {
-  const { preview, go, previewMode } = props;
+  const { preview, previewMode } = props;
   const c = preview.contact;
-  if (!c) {
-    return (
-      <LockedDetail tile="family" title="Family" go={go}>
-        <NothingShared
-          preview={preview}
-          go={go}
-          message="No one has been chosen to show here yet. Unlock the phone to see Family, or ask someone nearby."
-        />
-      </LockedDetail>
-    );
-  }
-  const displayName = c.name ?? 'Your trusted contact';
+  const photo = approved(preview, c?.photo);
   return (
-    <LockedDetail tile="family" title="Family" go={go}>
-      <div className="contact-hero">
-        <ApprovedPhoto preview={preview} photo={c.photo} kind="person" name={c.name ?? undefined} />
-        <p className="contact-hero-name">
-          {displayName}
-          {c.relationship ? <span className="contact-hero-rel"> · {c.relationship}</span> : null}
-        </p>
-      </div>
-      {c.voice && preview.mediaIds.includes(c.voice.id) ? (
-        <AudioButton
-          audio={c.voice}
-          label={c.name ? `Play ${c.name}'s message` : 'Play their message'}
-          className="btn-message"
-          transcriptLabel={c.name ? `What ${c.name} says:` : 'What they say:'}
-          onPlay={previewMode ? undefined : () => noteUse('voice')}
-        />
-      ) : null}
-      {c.call ? (
-        c.call.mode === 'phone' && !previewMode ? (
-          <PhoneCallButton phone={c.call.phone} label={callLabel(c.name)} />
-        ) : (
-          <button type="button" className="btn btn-call btn-xl btn-block" onClick={() => go('call')}>
-            <Phone size={26} strokeWidth={2.5} aria-hidden />
-            <span>{callLabel(c.name)}</span>
-          </button>
-        )
-      ) : (
-        <Notice icon={PhoneOff}>Calling has not been set up for the locked screen.</Notice>
-      )}
-      <Notice tone="private" icon={Lock}>
-        Other contacts and phone numbers are private until the phone is unlocked.
-      </Notice>
+    <LockedDetail
+      {...props}
+      tint="family"
+      label="Family"
+      note={!c ? 'Your family shows after your numbers.' : !c.call ? 'More about your family shows after your numbers.' : undefined}
+      foot={
+        c?.voice && preview.mediaIds.includes(c.voice.id) ? (
+          <AudioButton
+            audio={c.voice}
+            label={c.name ? `Hear ${c.name}'s message` : 'Hear their message'}
+            look="big big-fill"
+            transcriptLabel={c.name ? `What ${c.name} says:` : 'What they say:'}
+            onPlay={previewMode ? undefined : () => noteUse('voice')}
+          />
+        ) : null
+      }
+    >
+      {photo ? <Photo photo={photo} kind="person" name={c?.name ?? undefined} className="page-face is-tall" /> : null}
+      <Title className="face-name is-tall">{c ? (c.name ?? 'Someone you trust') : 'Family'}</Title>
+      {c?.relationship ? <p className="face-rel">{c.relationship}</p> : null}
     </LockedDetail>
   );
 }
 
 function LockedYou(props: LockedProps) {
-  const { preview, go } = props;
-  const { name, photo, voice } = preview.you;
-  const family = preview.contact?.voice && preview.mediaIds.includes(preview.contact.voice.id) ? preview.contact : null;
-  const familyName = family?.name ?? null;
+  const { preview } = props;
+  const { name, voice } = preview.you;
+  const photo = approved(preview, preview.you.photo);
   return (
-    <LockedDetail tile="you" title="You" go={go}>
-      {!name && !photo && !voice && !family ? (
-        <NothingShared preview={preview} go={go} message="Nothing about you has been shared for the locked screen yet." />
-      ) : (
-        <>
-          <ApprovedPhoto preview={preview} photo={photo} kind="person" name={name ?? undefined} />
-          {name ? <p className="big-cue">Your name is {name}.</p> : null}
-          {voice && preview.mediaIds.includes(voice.id) ? (
-            <AudioButton audio={voice} label="Play my message" className="btn-you" />
-          ) : name ? (
-            <ReadAloudButton text={`Your name is ${name}.`} className="btn-you-outline" />
-          ) : null}
-          {family?.voice ? (
-            <section className="card family-voice" aria-label={familyName ? `A message from ${familyName}` : 'A message from your family'}>
-              <p className="family-voice-title">
-                {familyName ? `A message from ${familyName}` : 'A message from your family'}
-                {family.relationship ? <span className="family-voice-rel"> · {family.relationship}</span> : null}
-              </p>
-              <AudioButton
-                audio={family.voice}
-                label={familyName ? `Play ${familyName}'s message` : 'Play the message'}
-                className="btn-message"
-                transcriptLabel={familyName ? `What ${familyName} says:` : 'What they say:'}
-              />
-            </section>
-          ) : null}
-        </>
-      )}
+    <LockedDetail
+      {...props}
+      tint="you"
+      label="You"
+      note="The rest shows after your numbers."
+      foot={voice && preview.mediaIds.includes(voice.id) ? <AudioButton audio={voice} label="Hear my message" look="big big-fill" /> : null}
+    >
+      {photo ? <Photo photo={photo} kind="person" name={name ?? undefined} className="page-face is-tall" /> : null}
+      <Title className="face-name">{name ? `You're ${name}` : 'You'}</Title>
     </LockedDetail>
   );
 }
 
-function LockedRoutine(props: LockedProps) {
-  const { preview, go } = props;
-  const cue = preview.routineCue;
+function LockedDay(props: LockedProps) {
+  const cue = props.preview.routineCue;
   return (
-    <LockedDetail tile="routine" title="Routine" go={go}>
-      {!cue ? (
-        <NothingShared preview={preview} go={go} message="No routine reminder has been shared for the locked screen yet." />
-      ) : (
+    <LockedDetail {...props} tint="day" label="My day" note="The whole day shows after your numbers.">
+      <Title>My day</Title>
+      {cue ? (
         <>
-          <p className="routine-cue">
-            <span className="routine-cue-label">Reminder</span>
-            <span className="routine-cue-text">{cue}</span>
-          </p>
-          <ReadAloudButton text={cue} block={false} className="btn-pill btn-tone-outline" />
-          <Notice tone="private" icon={Lock}>
-            The full schedule is private until the phone is unlocked.
-          </Notice>
+          <div className="day-cue">
+            <p>Today</p>
+            <p className="day-cue-words">{cue}</p>
+          </div>
+          <ReadAloudButton text={cue} />
         </>
-      )}
+      ) : null}
     </LockedDetail>
   );
 }
@@ -324,57 +213,14 @@ function LockedRoutine(props: LockedProps) {
 function LockedCall(props: LockedProps) {
   const { preview, go } = props;
   const c = preview.contact;
-  if (!c?.call) {
-    return (
-      <LockedDetail tile="family" title="Call" go={go}>
-        <NothingShared preview={preview} go={go} message="Calling has not been set up for the locked screen." />
-      </LockedDetail>
-    );
-  }
+  if (!c?.call) return <LockedFamily {...props} />;
+  const photo = approved(preview, c.photo);
   return (
-    <DemoCallView
-      photo={approved(preview, c.photo) ? <ApprovedPhoto preview={preview} photo={c.photo} kind="person" name={c.name ?? undefined} /> : null}
+    <Calling
+      photo={photo ? <Photo photo={photo} kind="person" name={c.name ?? undefined} className="page-face" /> : null}
       name={c.name}
       relationship={c.relationship}
-      onEnd={() => go('family')}
+      onEnd={() => go('help')}
     />
-  );
-}
-
-/** Shows who would be called. It never dials and never plays a ringtone. */
-export function DemoCallView({
-  photo,
-  name,
-  relationship,
-  number,
-  onEnd,
-}: {
-  photo: ReactNode;
-  name: string | null;
-  relationship: string | null;
-  number?: string;
-  onEnd: () => void;
-}) {
-  return (
-    <div className="screen demo-call">
-      <main className="screen-scroll">
-        <div className="demo-call-body">
-          <span className="demo-chip">Demo call</span>
-          {photo ? <div className="demo-call-photo">{photo}</div> : null}
-          <h1 tabIndex={-1} data-screen-heading className="demo-call-title">
-            {name ? `Calling ${name}` : 'Calling your trusted contact'}
-          </h1>
-          {relationship ? <p className="demo-call-rel">{relationship}</p> : null}
-          {number ? <p className="demo-call-number">{number}</p> : null}
-          <p className="demo-call-note" role="status">
-            This is a demo. No real call is being made.
-          </p>
-          <button type="button" className="btn btn-danger btn-xl btn-block demo-call-end" onClick={onEnd}>
-            <Phone size={32} strokeWidth={2.5} aria-hidden />
-            <span>End call</span>
-          </button>
-        </div>
-      </main>
-    </div>
   );
 }

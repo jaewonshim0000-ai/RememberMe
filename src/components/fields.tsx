@@ -1,8 +1,8 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Camera, Mic, Plus, Square, Trash2, Upload } from 'lucide-react';
 import { MAX_AUDIO_BYTES, prepareImage, recordingSupported } from '../lib/media';
 import { useStore } from '../lib/store';
-import { dayName, daysLabel, WEEK } from '../lib/schedule';
+import { dayName, WEEK } from '../lib/schedule';
 import type { AudioRef, Days, PhotoRef } from '../lib/types';
 import { Photo } from './Photo';
 import { AudioButton } from './Sound';
@@ -24,7 +24,25 @@ export function Field({ label, hint, children, id }: { label: ReactNode; hint?: 
   );
 }
 
-/** Which days something happens on, folded away until opened. Choosing none, or all seven, means every day. */
+/** A one-line answer that grows when it's long, so all of it can be read. */
+function LineInput({ onChange, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & { onChange: (v: string) => void }) {
+  return (
+    <textarea
+      {...rest}
+      className="input input-line"
+      rows={1}
+      enterKeyHint="done"
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+/** Which days something happens on. Choosing none, or all seven, means every day. */
 export function DaysField({ days, what, onChange }: { days: Days | undefined; what: string; onChange: (days: Days | undefined) => void }) {
   const chosen = days ?? [];
   const toggle = (day: number) => {
@@ -32,9 +50,11 @@ export function DaysField({ days, what, onChange }: { days: Days | undefined; wh
     onChange(next.length === 0 || next.length === WEEK.length ? undefined : next);
   };
   return (
-    <details className="days-field">
-      <summary aria-label={`Days for ${what}: ${daysLabel(days)}`}>{daysLabel(days)}</summary>
-      <div className="segmented" role="group" aria-label={`Days for ${what}`}>
+    <div className="field">
+      <p className="field-label" aria-hidden>
+        Which days
+      </p>
+      <div className="segmented days-grid" role="group" aria-label={`Days for ${what}`}>
         <button type="button" className="segment" aria-pressed={!chosen.length} onClick={() => onChange(undefined)}>
           Every day
         </button>
@@ -51,7 +71,7 @@ export function DaysField({ days, what, onChange }: { days: Days | undefined; wh
           </button>
         ))}
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -112,20 +132,14 @@ export function TextField({
   inputMode?: 'text' | 'tel' | 'numeric';
 }) {
   const id = useId();
+  const shared = { id, value, placeholder, maxLength, autoComplete, 'aria-describedby': hint ? `${id}-hint` : undefined };
   return (
     <Field label={label} hint={hint} id={id}>
-      <input
-        id={id}
-        className="input"
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        maxLength={maxLength}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {type === 'text' && !inputMode ? (
+        <LineInput {...shared} onChange={onChange} />
+      ) : (
+        <input {...shared} className="input" type={type} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} />
+      )}
     </Field>
   );
 }
@@ -189,13 +203,12 @@ export function ListField({
       {items.length === 0 ? <p className="field-hint">None yet.</p> : null}
       {items.map((item, i) => (
         <div key={i} className="list-field-row">
-          <input
-            className="input"
+          <LineInput
             value={item}
             placeholder={placeholder}
             maxLength={200}
             aria-label={`${itemLabel} ${i + 1}`}
-            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+            onChange={(v) => onChange(items.map((x, j) => (j === i ? v : x)))}
           />
           <button
             type="button"
@@ -262,14 +275,20 @@ export function PhotoField({
       <div className={`photo-field photo-field-${kind}`}>
         <Photo photo={value} kind={kind} name={name} className={kind === 'person' ? 'photo-avatar-lg' : 'photo-thumb'} />
         <div className="photo-field-actions">
-          <button type="button" className="btn btn-secondary btn-md" onClick={() => inputRef.current?.click()} disabled={busy}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-md"
+            aria-label={value && !busy ? 'Change photo' : undefined}
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+          >
             {value ? <Camera size={22} strokeWidth={2.5} aria-hidden /> : <Upload size={22} strokeWidth={2.5} aria-hidden />}
-            <span>{busy ? 'Adding…' : value ? 'Change photo' : 'Choose photo'}</span>
+            <span>{busy ? 'Adding…' : value ? 'Change' : 'Choose photo'}</span>
           </button>
           {value ? (
-            <button type="button" className="btn btn-quiet btn-md" onClick={() => onChange(null)}>
+            <button type="button" className="btn btn-quiet btn-md" aria-label="Remove photo" onClick={() => onChange(null)}>
               <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-              <span>Remove photo</span>
+              <span>Remove</span>
             </button>
           ) : null}
         </div>
@@ -293,13 +312,7 @@ export function PhotoField({
           <label className="field-label-sm" htmlFor={altId}>
             Describe the photo in words
           </label>
-          <input
-            id={altId}
-            className="input"
-            value={value.alt}
-            maxLength={200}
-            onChange={(e) => onChange({ ...value, alt: e.target.value })}
-          />
+          <LineInput id={altId} value={value.alt} maxLength={200} onChange={(alt) => onChange({ ...value, alt })} />
         </div>
       ) : null}
       {children}

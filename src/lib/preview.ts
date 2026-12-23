@@ -43,8 +43,8 @@ export interface LockedPreview {
 export interface LockedHelpCard {
   message: string;
   name: string | null;
-  /** `photo` is only set when that person's photo is already approved for before unlock. */
-  contact: { name: string; call: LockedCall | null; photo: LockedPhoto | null } | null;
+  /** `photo` and `relationship` are only set when that person's are already approved for before unlock. */
+  contact: { name: string; relationship: string | null; call: LockedCall | null; photo: LockedPhoto | null } | null;
   address: string | null;
 }
 
@@ -108,12 +108,14 @@ export function buildLockedPreview(source: PreviewSource): LockedPreview {
 
   const cardContact = a.helpCard.contact ? helpCardContact(source) : undefined;
   const cardContactName = cardContact ? text(cardContact.name) : null;
-  // The card shows a face only if that same person's photo is switched on for before unlock.
-  const cardPhoto = cardContact && a.contact.id === cardContact.id && a.contact.photo ? photo(cardContact.photo) : null;
+  // The card says more about them only where that same person's details are switched on for before unlock.
+  const cardIsApproved = !!cardContact && a.contact.id === cardContact.id;
+  const cardPhoto = cardContact && cardIsApproved && a.contact.photo ? photo(cardContact.photo) : null;
+  const cardRelationship = cardContact && cardIsApproved && a.contact.relationship ? text(cardContact.relationship) : null;
   const helpCard: LockedHelpCard = {
     message: text(a.helpCard.message) ?? DEFAULT_HELP_MESSAGE,
     name: a.helpCard.name ? text(source.profile.preferredName) : null,
-    contact: cardContact && cardContactName ? { name: cardContactName, call: callFor(cardContact.phone), photo: cardPhoto } : null,
+    contact: cardContact && cardContactName ? { name: cardContactName, relationship: cardRelationship, call: callFor(cardContact.phone), photo: cardPhoto } : null,
     address: a.helpCard.address ? text(source.home.address) : null,
   };
 

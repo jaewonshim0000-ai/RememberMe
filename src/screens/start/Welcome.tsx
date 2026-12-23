@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Eye, Heart, RotateCcw } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { RestoreDialog } from '../../components/RestoreDialog';
+import { CHAT_IN_BUILD } from '../../lib/assistant';
 import { Button, Heading, Notice, Screen } from '../../components/ui';
 import { useStore } from '../../lib/store';
 
@@ -78,7 +79,9 @@ export function Welcome() {
         <Button variant="quiet" size="md" icon={RotateCcw} className="welcome-restore" onClick={() => setRestoring(true)}>
           Restore from a backup
         </Button>
-        <p className="welcome-note">Everything stays on this phone. Nothing is uploaded unless you turn on Have a chat.</p>
+        <p className="welcome-note">
+          Everything stays on this phone. Nothing is uploaded{CHAT_IN_BUILD ? ' unless you turn on Have a chat' : ''}.
+        </p>
       </div>
       {restoring ? <RestoreDialog confirmReplace={false} onClose={() => setRestoring(false)} onRestored={() => restart()} /> : null}
     </Screen>

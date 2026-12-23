@@ -8,6 +8,18 @@ import type { SummaryPayload } from './wellbeing';
  * Nothing here calls Anthropic directly.
  */
 
+/**
+ * Have a chat needs a server the family runs. Store builds (`vite build --mode release`)
+ * leave it out: a store install has no server to reach, and an access code built into
+ * the app would be readable by anyone who downloads it.
+ */
+export const CHAT_IN_BUILD = import.meta.env.MODE !== 'release';
+
+/** Whether they can have a chat: it's in this build, and a Helper turned it on. */
+export function chatOn(data: Pick<AppData, 'assistant'>): boolean {
+  return CHAT_IN_BUILD && data.assistant.enabled;
+}
+
 export type AssistantErrorCode = 'offline' | 'auth' | 'not-ready' | 'busy' | 'server';
 
 /** Words for the Helper (setup pages). The person's chat screen uses its own gentler words. */

@@ -6,8 +6,10 @@ import type { Wellbeing } from '../lib/types';
 import {
   addUse,
   addWin,
+  byPartOfDay,
   creditedTools,
   DAY,
+  helpedBefore,
   helpedMost,
   MINUTE,
   ON_THEIR_OWN,
@@ -130,5 +132,28 @@ describe('charts', () => {
     const { buckets } = weekly(s, T, 8, 3);
     expect(buckets.every((b) => b.total > 0)).toBe(true);
     expect(buckets.map((b) => b.byTool.family ?? 0)).not.toEqual(buckets.map((b) => b.byTool.voice ?? 0));
+  });
+});
+
+describe('offering what helped before', () => {
+  const win = (tools: Wellbeing['wins'][number]['tools'], daysAgo: number, hour = 15) => {
+    const d = new Date(T - daysAgo * DAY);
+    d.setHours(hour, 0, 0, 0);
+    return { id: `${tools}${daysAgo}${hour}`, at: d.getTime(), tools };
+  };
+  const w = (wins: Wellbeing['wins']): Wellbeing => ({ ...emptyWellbeing(), wins });
+
+  it('needs three times in 30 days, and skips what cannot be offered', () => {
+    expect(helpedBefore(w([win(['music'], 1), win(['music'], 2)]), T, true)).toBeNull();
+    expect(helpedBefore(w([1, 2, 40].map((d) => win(['music'], d))), T, true)).toBeNull();
+    expect(helpedBefore(w([1, 2, 3].map((d) => win(['music'], d))), T, true)).toEqual({ tool: 'music', path: '/music' });
+    // On their own, the board and a chat that's off come first here, but none can be offered.
+    const mixed = w([...[1, 2, 3, 4].flatMap((d) => [win([], d, 9), win(['needs', 'chat'], d, 10)]), ...[1, 2, 3].map((d) => win(['voice'], d))]);
+    expect(helpedBefore(mixed, T, false)).toEqual({ tool: 'voice', path: '/you?more=1' });
+    expect(helpedBefore(mixed, T, true)?.tool).toBe('chat');
+  });
+
+  it('counts taps in each part of the day', () => {
+    expect(byPartOfDay(w([win([], 1, 9), win([], 2, 17), win([], 3, 16), win([], 4, 23), win([], 40, 9)]), T).map((p) => p.count)).toEqual([1, 2, 0, 1]);
   });
 });

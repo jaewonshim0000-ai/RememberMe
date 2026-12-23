@@ -9,11 +9,9 @@ export const PIN_UNAVAILABLE =
 export function ChoosePin({
   length,
   onChosen,
-  tone = 'light',
 }: {
   length: number;
   onChosen: (pin: string) => Promise<void>;
-  tone?: 'light' | 'dark';
 }) {
   const first = useRef<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -38,7 +36,7 @@ export function ChoosePin({
   return (
     <div className="choose-pin">
       <p className="choose-pin-step">{confirming ? 'Enter the same numbers again.' : `Enter ${length} numbers.`}</p>
-      <PinPad length={length} onSubmit={submit} tone={tone} />
+      <PinPad length={length} onSubmit={submit} />
     </div>
   );
 }

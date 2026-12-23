@@ -54,6 +54,7 @@ export function mediaRefs(data: AppData): MediaId[] {
   };
   add(data.profile.photo);
   add(data.profile.voice);
+  data.profile.chapters?.forEach((c) => (add(c.photo), c.stories?.forEach((s) => add(s.audio))));
   add(data.home.photo);
   data.home.spaces.forEach((s) => add(s.photo));
   data.contacts.forEach((c) => (add(c.photo), add(c.voice)));
@@ -68,7 +69,12 @@ export function stripMissingMedia(data: AppData, available: Set<MediaId>): AppDa
   const keep = <T extends PhotoRef | AudioRef | null>(ref: T): T | null => (ref && available.has(ref.id) ? ref : null);
   return {
     ...data,
-    profile: { ...data.profile, photo: keep(data.profile.photo), voice: keep(data.profile.voice) },
+    profile: {
+      ...data.profile,
+      photo: keep(data.profile.photo),
+      voice: keep(data.profile.voice),
+      chapters: data.profile.chapters?.map((c) => ({ ...c, photo: keep(c.photo), stories: c.stories?.filter((s) => available.has(s.audio.id)) })),
+    },
     home: {
       ...data.home,
       photo: keep(data.home.photo),

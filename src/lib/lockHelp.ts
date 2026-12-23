@@ -1,10 +1,10 @@
 import { registerPlugin } from '@capacitor/core';
-import { isNative } from './native';
+import { isAndroid } from './native';
 
 /**
  * Lock-screen help, Android only: a quiet "Tap for help" notification on the
  * phone's lock screen opens the help screen over the lock screen, in a
- * separate activity (see android/…/LockHelpActivity.java). In a browser,
+ * separate activity (see android/…/LockHelpActivity.java). Anywhere else,
  * every call is a no-op.
  */
 interface LockHelpPlugin {
@@ -34,12 +34,12 @@ export interface PhoneLockWatch {
 const LockHelp = registerPlugin<LockHelpPlugin>('LockHelp');
 
 export function lockHelpAvailable(): boolean {
-  return isNative();
+  return isAndroid();
 }
 
 /** Shows or removes the notification. Resolves false if it isn't showing (e.g. notifications refused). */
 export async function setLockHelp(enabled: boolean): Promise<boolean> {
-  if (!isNative()) return false;
+  if (!isAndroid()) return false;
   try {
     return (await LockHelp.setEnabled({ enabled })).enabled;
   } catch {
@@ -49,7 +49,7 @@ export async function setLockHelp(enabled: boolean): Promise<boolean> {
 
 /** True when this copy of the app was opened over the phone's lock screen. */
 export async function isOverLock(): Promise<boolean> {
-  if (!isNative()) return false;
+  if (!isAndroid()) return false;
   try {
     return (await LockHelp.isOverLock()).overLock;
   } catch {
@@ -59,13 +59,13 @@ export async function isOverLock(): Promise<boolean> {
 
 /** Asks the phone to unlock; once it does, the app opens normally. */
 export async function requestUnlock(): Promise<void> {
-  if (!isNative()) return;
+  if (!isAndroid()) return;
   await LockHelp.requestUnlock().catch(() => undefined);
 }
 
 /** Null in a browser, or if the phone couldn't say. */
 export async function phoneLockWatch(): Promise<PhoneLockWatch | null> {
-  if (!isNative()) return null;
+  if (!isAndroid()) return null;
   try {
     return await LockHelp.watchStatus();
   } catch {
@@ -75,16 +75,16 @@ export async function phoneLockWatch(): Promise<PhoneLockWatch | null> {
 
 /** Opens Android's own screen to turn the watch on. Check phoneLockWatch() when the app is back in front. */
 export async function startPhoneLockWatch(): Promise<void> {
-  if (!isNative()) return;
+  if (!isAndroid()) return;
   await LockHelp.startWatch().catch(() => undefined);
 }
 
 export async function stopPhoneLockWatch(): Promise<void> {
-  if (!isNative()) return;
+  if (!isAndroid()) return;
   await LockHelp.stopWatch().catch(() => undefined);
 }
 
 export async function openFullScreenSettings(): Promise<void> {
-  if (!isNative()) return;
+  if (!isAndroid()) return;
   await LockHelp.openFullScreenSettings().catch(() => undefined);
 }

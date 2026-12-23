@@ -1,141 +1,149 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Circle, CircleCheck, Clock, ListChecks, Pause, Play, RotateCcw } from 'lucide-react';
+import { Check, Circle, Clock, ListChecks, Volume2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { backTarget, withFrom } from '../../app/paths';
+import { Big, Empty, Foot, Page, Part, Title } from '../../components/Page';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
-import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
-import { formatClock, formatDate, formatTime, isOnDay, minutesOf, nextUp, pausedStep, stillToDo, todayEntries, toggleDone, upNext } from '../../lib/schedule';
-import type { TodayEntry } from '../../lib/schedule';
+import { dayName, minutesOf, nextUp, pausedStep, plainTime, stillToDo, todayEntries, upNext, type TodayEntry } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
-import type { Routine } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
-import { NextUpCard } from './Today';
+import { useToggleDone } from './Today';
 
-export function RoutineFull() {
-  const { data, save } = useStore();
+/** The whole day on one page: a row for each thing, with the next one standing out. */
+export function MyDay() {
+  const { data } = useStore();
   const { route, navigate } = useNav();
   const now = useNow();
-  const back = backTarget(route);
+  const toggle = useToggleDone();
+  const [saveProblem, setSaveProblem] = useState(false);
   const entries = todayEntries(data.schedule, data.routines, now);
   const { entry: next, isNow } = upNext(entries, now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
-  const [saveProblem, setSaveProblem] = useState(false);
-  const toggle = (entry: TodayEntry) => {
-    save((d) => ({ schedule: toggleDone(d.schedule, entry, new Date()) })).then(
+  const back = backTarget(route);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const later = todayEntries(data.schedule, data.routines, tomorrow);
+  const here = withFrom('/routine', route);
+
+  if (route.more) {
+    return (
+      <Page tint="day" bar="today" back={{ label: 'Back to My day', onClick: () => navigate(here) }}>
+        <Title>More about my day</Title>
+        {data.routines.length ? (
+          <Part title="Step by step">
+            {data.routines.map((r) => {
+              const photo = r.steps.find((s) => s.photo)?.photo;
+              const paused = pausedStep(r, now);
+              return (
+                <button key={r.id} type="button" className="row" onClick={() => navigate(withFrom(`/routine/${r.id}`, route))}>
+                  <span className="row-art" aria-hidden>
+                    {photo ? <Photo photo={{ id: photo.id, alt: '' }} /> : <ListChecks size={40} strokeWidth={2} />}
+                  </span>
+                  <span className="row-text">
+                    <b>{r.title || 'Something to do'}</b>
+                    <span>{paused !== null ? `You stopped at step ${paused + 1} of ${r.steps.length}` : `${r.steps.length} ${r.steps.length === 1 ? 'step' : 'steps'}`}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </Part>
+        ) : null}
+        {later.length ? (
+          <Part title={`Tomorrow is ${dayName(tomorrow.getDay(), 'long')}`}>
+            <ol className="day">
+              {later.map((e) => (
+                <li key={e.key} className="day-row">
+                  <span className="day-time">{plainTime(e.time)}</span>
+                  <span className="day-what">{e.label}</span>
+                </li>
+              ))}
+            </ol>
+          </Part>
+        ) : null}
+      </Page>
+    );
+  }
+
+  const tick = (e: TodayEntry) =>
+    toggle(e).then(
       () => setSaveProblem(false),
       () => setSaveProblem(true),
     );
-  };
 
   return (
-    <Screen
-      tone="routine"
-      top={<TopBar back={{ label: back.label, onClick: () => navigate(back.path) }} getHelp={() => navigate('/help')} />}
+    <Page
+      tint="cream"
+      bar="today"
+      back={{ label: back.label, onClick: () => navigate(back.path) }}
+      more={data.routines.length || later.length ? { label: 'More about my day', onClick: () => navigate(`${here}&more=1`) } : undefined}
     >
-      <Heading icon={Clock} sub={formatDate(now)}>
-        Routine
-      </Heading>
-      <Stack>
-        <NextUpCard
-          solid
-          entry={next}
-          isNow={isNow}
-          hasEntries={entries.length > 0}
-          onDone={toggle}
-          onStart={(id) => navigate(withFrom(`/routine/${id}`, route))}
-        />
-
-        <Card>
-          <h2 className="card-title">
-            <Clock size={24} strokeWidth={2.5} aria-hidden /> Today
-          </h2>
-          {entries.length ? (
-            <ol className="schedule">
-              {entries.map((e) => {
-                const isNext = next?.key === e.key;
-                const earlier = !isNext && minutesOf(e.time) < nowMins;
-                const done = e.doneAt !== null;
-                return (
-                  <li key={e.key} className={`schedule-row${isNext ? ' is-next' : ''}${earlier ? ' is-earlier' : ''}${done ? ' is-done' : ''}`}>
-                    <span className="schedule-time">{formatTime(e.time)}</span>
-                    <span className="schedule-label">
-                      <span>
-                        {e.label}
-                        {e.doneAt !== null ? <span className="schedule-done">Done at {formatClock(new Date(e.doneAt))}</span> : null}
-                      </span>
-                      {isNext ? <span className="badge">{isNow ? 'Now' : 'Next'}</span> : null}
-                    </span>
-                    {/* Routines are done by finishing their steps. Later things can't be ticked by accident. */}
-                    {!e.routineId && (done || earlier || isNext) ? (
-                      <button type="button" className="schedule-tick" aria-pressed={done} aria-label={`Done: ${e.label}`} onClick={() => toggle(e)}>
-                        {done ? <CircleCheck size={34} strokeWidth={2.5} aria-hidden /> : <Circle size={34} strokeWidth={2.5} aria-hidden />}
-                      </button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p>A helper can plan the day in Helper setup.</p>
-          )}
-          {saveProblem ? <Notice tone="warn">That couldn't be saved. Please try again.</Notice> : null}
-        </Card>
-
-        <Card>
-          <h2 className="card-title">Step by step</h2>
-          {data.routines.length ? (
-            <div className="routine-list">
-              {data.routines.map((r) => (
-                <RoutineStartRow
-                  key={r.id}
-                  routine={r}
-                  isNext={next?.routineId === r.id}
-                  onOpen={() => navigate(withFrom(`/routine/${r.id}`, route))}
-                />
-              ))}
-            </div>
-          ) : (
-            <p>No step-by-step routines yet. A helper can add them in Helper setup.</p>
-          )}
-        </Card>
-      </Stack>
-    </Screen>
+      <Title>My day</Title>
+      {entries.length ? (
+        <ol className="day">
+          {entries.map((e) => {
+            const done = e.doneAt !== null;
+            const isNext = next?.key === e.key;
+            const missed = !done && !isNext && minutesOf(e.time) < nowMins;
+            const steps = e.routineId ?? (isNext && !isNow ? e.prepId : null);
+            // Later things can't be ticked by accident, and routines are done by finishing their steps.
+            const canTick = !e.routineId && (done || missed || (isNext && isNow));
+            const cls = `day-row${done ? ' is-done' : ''}${isNext ? ' is-next' : ''}`;
+            const inside = (
+              <>
+                <span className="day-time">{plainTime(e.time)}</span>
+                <span className="day-what">
+                  {isNext ? (isNow ? 'Now: ' : 'Next: ') : ''}
+                  {e.label}
+                </span>
+                {done ? (
+                  <span className="day-done">
+                    <Check size={34} strokeWidth={3.4} aria-hidden /> Done
+                  </span>
+                ) : canTick ? (
+                  <Circle size={34} strokeWidth={2.6} aria-hidden />
+                ) : null}
+              </>
+            );
+            return (
+              <li key={e.key}>
+                {canTick ? (
+                  <button type="button" className={cls} aria-pressed={done} aria-label={`Done: ${e.label}`} onClick={() => void tick(e)}>
+                    {inside}
+                  </button>
+                ) : steps ? (
+                  <button type="button" className={cls} onClick={() => navigate(withFrom(`/routine/${steps}`, route))}>
+                    {inside}
+                  </button>
+                ) : (
+                  <div className={cls}>{inside}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <Empty icon={Clock} title="Nothing planned today">
+          Your plan for the day will be here. A helper can plan it in Helper setup.
+        </Empty>
+      )}
+      {saveProblem ? (
+        <p className="aside" role="alert">
+          That couldn't be saved. Please try again.
+        </p>
+      ) : null}
+    </Page>
   );
 }
 
-function RoutineStartRow({ routine, isNext, onOpen }: { routine: Routine; isNext: boolean; onOpen: () => void }) {
-  const total = routine.steps.length;
-  const now = useNow();
-  const paused = pausedStep(routine, now);
-  // On other days its time would suggest it's planned for today.
-  const time = routine.scheduleTime && isOnDay(routine.days, now) ? ` · ${formatTime(routine.scheduleTime)}` : '';
-  const photo = routine.steps.find((s) => s.photo)?.photo ?? null;
-  return (
-    <button type="button" className={`routine-row${isNext ? ' is-next' : ''}`} onClick={onOpen}>
-      <span className="routine-thumb" aria-hidden>
-        {photo ? <Photo photo={{ id: photo.id, alt: '' }} /> : <ListChecks size={34} strokeWidth={2.25} />}
-      </span>
-      <span className="routine-row-text">
-        <span className="routine-row-title">{routine.title || 'Untitled routine'}</span>
-        <span className="routine-row-sub">
-          {paused !== null
-            ? `Paused at step ${paused + 1} of ${total}`
-            : `${total} ${total === 1 ? 'step' : 'steps'}${time}`}
-        </span>
-      </span>
-      <span className="routine-row-go" aria-hidden>
-        {paused !== null ? <Pause size={20} fill="currentColor" strokeWidth={2} /> : <Play size={20} fill="currentColor" strokeWidth={2} />}
-      </span>
-    </button>
-  );
+/** "Pick up your keys. They are in the blue bowl." The first sentence is what to do; the rest is detail. */
+export function splitStep(text: string): [what: string, detail: string] {
+  const m = /^(.+?(?<!\b(?:Mr|Mrs|Ms|Dr|St))[.!?])\s+(.+)$/s.exec(text.trim());
+  return m ? [m[1], m[2]] : [text.trim(), ''];
 }
-
-type Phase = 'resume-choice' | 'step' | 'done';
 
 /**
- * One step per screen, with Back, Next step, Read aloud and Finish for now.
- * Progress is saved on every step so the person can pick up later.
+ * One step per screen. Progress is saved on every step, so the person can stop
+ * and pick up again later the same day.
  */
 export function RoutinePlayer() {
   const { data, save } = useStore();
@@ -143,100 +151,60 @@ export function RoutinePlayer() {
   const now = useNow();
   const routine = data.routines.find((r) => r.id === route.id);
   const total = routine?.steps.length ?? 0;
-  // Read once, on opening: a fresh clock, as the list behind may have been open since yesterday.
+  // Read once, on opening: a fresh clock, as the page behind may have been open since yesterday.
   const [saved] = useState(() => (routine ? pausedStep(routine, new Date()) : null) ?? 0);
-  const [phase, setPhase] = useState<Phase>(saved ? 'resume-choice' : 'step');
+  const [phase, setPhase] = useState<'resume' | 'step' | 'done'>(saved ? 'resume' : 'step');
   const [index, setIndex] = useState(saved);
   const [saveProblem, setSaveProblem] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const backPath = withFrom('/routine', route);
+  const backPath = route.from === 'help' ? '/routine?from=help' : '/today';
+  const stop = { label: 'Stop', onClick: () => navigate(backPath) };
 
-  // Move focus to the step text when the step changes, for screen readers.
+  // Move focus to the step's words when the step changes, for screen readers.
   useEffect(() => {
     const heading = headingRef.current;
     heading?.closest('.screen-scroll')?.scrollTo?.({ top: 0 });
     heading?.focus({ preventScroll: true });
   }, [index, phase]);
 
-  if (!routine) {
+  if (!routine || total === 0) {
     return (
-      <Screen tone="routine" top={<TopBar back={{ label: 'Back to Routine', onClick: () => navigate(backPath) }} />}>
-        <Heading icon={Clock}>Not found</Heading>
-        <Stack>
-          <Notice>This routine is no longer here.</Notice>
-          <Button variant="call" onClick={() => navigate(backPath)}>
-            Go to Routine
-          </Button>
-        </Stack>
-      </Screen>
+      <Page tint="day" bar="today" back={{ label: 'Back to My day', onClick: () => navigate(withFrom('/routine', route)) }}>
+        <Title>{routine?.title || 'Not here any more'}</Title>
+        <p className="words">{routine ? 'This has no steps yet. A helper can add them in Helper setup.' : 'These steps have been taken away.'}</p>
+      </Page>
     );
   }
 
-  const writeProgress = (stepIndex: number) => {
-    const routines = data.routines.map((r) => (r.id === routine.id ? { ...r, progress: { stepIndex, updatedAt: Date.now() } } : r));
-    save({ routines }).then(
+  const goTo = (to: number) => {
+    setIndex(Math.min(to, total - 1));
+    if (to >= total) setPhase('done');
+    save((d) => ({ routines: d.routines.map((r) => (r.id === routine.id ? { ...r, progress: { stepIndex: to, updatedAt: Date.now() } } : r)) })).then(
       () => setSaveProblem(false),
       () => setSaveProblem(true),
     );
   };
 
-  const goTo = (next: number) => {
-    setIndex(next);
-    writeProgress(next);
-  };
-
-  const top = (
-    <TopBar
-      back={{
-        label: 'Finish for now',
-        onClick: () => {
-          if (phase === 'step') writeProgress(index);
-          navigate(backPath);
-        },
-      }}
-      getHelp={() => {
-        if (phase === 'step') writeProgress(index);
-        navigate('/help');
-      }}
-    />
-  );
-
-  if (total === 0) {
+  if (phase === 'resume') {
     return (
-      <Screen tone="routine" band={false} top={top}>
-        <h1 className="heading-plain" tabIndex={-1} data-screen-heading>
-          {routine.title || 'Routine'}
-        </h1>
-        <Notice>This routine has no steps yet. A helper can add them in Helper setup.</Notice>
-      </Screen>
-    );
-  }
-
-  if (phase === 'resume-choice') {
-    return (
-      <Screen tone="routine" band={false} top={top}>
-        <h1 className="heading-plain" tabIndex={-1} data-screen-heading ref={headingRef}>
-          {routine.title}
-        </h1>
-        <Stack>
-          <p className="big-text">
-            Welcome back. You stopped at step {saved + 1} of {total}.
-          </p>
-          <button type="button" className="btn btn-go btn-xl btn-block" onClick={() => setPhase('step')}>
-            <Play size={24} fill="currentColor" strokeWidth={2} aria-hidden />
-            <span>Carry on from step {saved + 1}</span>
-          </button>
-          <Button
-            icon={RotateCcw}
+      <Page tint="day" bar="today" back={stop}>
+        <Title headingRef={headingRef}>{routine.title}</Title>
+        <p className="words">
+          Welcome back. You stopped at step {saved + 1} of {total}.
+        </p>
+        <Foot>
+          <Big
+            look="plain"
             onClick={() => {
               setPhase('step');
               goTo(0);
             }}
           >
             Start from the beginning
-          </Button>
-        </Stack>
-      </Screen>
+          </Big>
+          <Big onClick={() => setPhase('step')}>Carry on</Big>
+        </Foot>
+      </Page>
     );
   }
 
@@ -247,99 +215,55 @@ export function RoutinePlayer() {
       stillToDo(todayEntries(data.schedule, data.routines, now)).filter((e) => e.routineId !== routine.id),
       now,
     );
-    const afterRoutine = after?.routineId ? data.routines.find((r) => r.id === after.routineId) : undefined;
-    const afterPhoto = afterRoutine?.steps.find((s) => s.photo)?.photo ?? null;
     return (
-      <Screen
-        tone="routine"
-        fill
-        top={<TopBar back={{ label: 'Back to Routine', onClick: () => navigate(backPath) }} getHelp={() => navigate('/help')} />}
-      >
-        <div className="done-body">
-          <div className="done-mark" aria-hidden>
-            <Check size={96} strokeWidth={3} />
-          </div>
-          <h1 className="done-title" tabIndex={-1} data-screen-heading ref={headingRef}>
-            All done
-          </h1>
-          <p className="done-text">
-            You finished “{routine.title}”.{name ? ` Well done, ${name}.` : ''}
+      <Page tint="day" bar="today" className="centred">
+        <Check size={150} strokeWidth={2.4} aria-hidden />
+        <Title headingRef={headingRef}>All done{name ? `, ${name}` : ''}.</Title>
+        {after ? (
+          <p className="words">
+            Next, at {plainTime(after.time)}: <b>{after.label}</b>
           </p>
-          {after ? (
-            <div className="done-next">
-              <span className="done-next-thumb" aria-hidden>
-                {afterPhoto ? <Photo photo={{ id: afterPhoto.id, alt: '' }} className="next-up-img" /> : <Clock size={30} strokeWidth={2.5} />}
-              </span>
-              <p>
-                <b>Next:</b> {after.label} at {formatTime(after.time)}.
-              </p>
-            </div>
-          ) : null}
-          <button type="button" className="btn btn-go btn-xl btn-block" onClick={() => navigate(backPath)}>
-            <span>Back to Routine</span>
-          </button>
-        </div>
-      </Screen>
+        ) : null}
+        <Foot>
+          <Big onClick={() => navigate(backPath)}>{route.from === 'help' ? 'Back to My day' : 'Back to Today'}</Big>
+        </Foot>
+      </Page>
     );
   }
 
-  const step = routine.steps[Math.min(index, total - 1)];
-  const isLast = index >= total - 1;
-  const showWords = !!step.audio && step.audio.transcript.trim() !== '' && step.audio.transcript.trim() !== step.text.trim();
-
+  const step = routine.steps[index];
+  const [what, detail] = splitStep(step.text);
   return (
-    <Screen
-      tone="routine"
-      band={false}
-      top={top}
-      footer={
-        <div className="player-controls">
-          <Button icon={ArrowLeft} onClick={() => goTo(index - 1)} disabled={index === 0} block={false} className="grow">
-            Back
-          </Button>
-          {isLast ? (
-            <Button
-              variant="primary"
-              icon={Check}
-              block={false}
-              className="grow-2"
-              onClick={() => {
-                writeProgress(total);
-                setPhase('done');
-              }}
-            >
-              All done
-            </Button>
-          ) : (
-            <Button variant="primary" icon={ArrowRight} iconEnd block={false} className="grow-2" onClick={() => goTo(index + 1)}>
-              Next step
-            </Button>
-          )}
+    <Page tint="day" bar="today" back={stop} className="step">
+      <div className="step-count">
+        <p>{routine.title}</p>
+        <div aria-hidden>
+          {routine.steps.map((s, i) => (
+            <span key={s.id} className={i <= index ? 'is-done' : ''} />
+          ))}
         </div>
-      }
-    >
-      <p className="step-count">
-        {routine.title} · Step {index + 1} of {total}
-      </p>
-      <div className="step-progress" aria-hidden>
-        {routine.steps.map((s, i) => (
-          <span key={s.id} className={i <= index ? 'is-done' : ''} />
-        ))}
-      </div>
-      {step.photo ? <Photo photo={step.photo} className="photo-wide step-photo" /> : null}
-      <h1 className="step-text" tabIndex={-1} data-screen-heading ref={headingRef}>
-        {step.text || 'This step has no words yet.'}
-      </h1>
-      <div className="step-sounds">
-        {step.audio ? <AudioButton audio={step.audio} label="Hear it" className="btn-hear" showTranscript={false} /> : null}
-        <ReadAloudButton text={step.text} />
-      </div>
-      {showWords && step.audio ? (
-        <p className="transcript">
-          <span className="transcript-label">What it says: </span>“{step.audio.transcript}”
+        <p className="step-of">
+          <span className="sr-only">Step </span>
+          {index + 1} of {total}
         </p>
-      ) : null}
-      {saveProblem ? <Notice tone="warn">Your place couldn't be saved on this device, but you can keep going.</Notice> : null}
-    </Screen>
+      </div>
+      {step.photo ? <Photo photo={step.photo} className="page-photo" /> : null}
+      <Title headingRef={headingRef}>{what || 'This step has no words yet.'}</Title>
+      {detail ? <p className="words">{detail}</p> : null}
+      {saveProblem ? <p className="aside">Your place couldn't be saved, but you can keep going.</p> : null}
+      <Foot>
+        <div className="pair">
+          {step.audio ? <AudioButton audio={step.audio} label="Listen" icon={Volume2} look="big big-plain" showTranscript={false} /> : <ReadAloudButton text={step.text} label="Listen" look="big big-plain" />}
+          {index > 0 ? (
+            <Big look="plain" onClick={() => goTo(index - 1)}>
+              Go back
+            </Big>
+          ) : null}
+        </div>
+        <Big icon={Check} onClick={() => goTo(index + 1)}>
+          {step.done?.trim() || "I've done this"}
+        </Big>
+      </Foot>
+    </Page>
   );
 }

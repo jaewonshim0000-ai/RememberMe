@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Archive, Database, Download, KeyRound, Lock, Trash2, Upload } from 'lucide-react';
+import { Archive, Database, Download, KeyRound, Lock, Phone, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { RestoreDialog } from '../../components/RestoreDialog';
 import { Switch } from '../../components/Switch';
-import { Button, Card, Notice } from '../../components/ui';
+import { Button, Card, LinkButton, Notice } from '../../components/ui';
+import { chatOn } from '../../lib/assistant';
+import { oneTapAvailable } from '../../lib/calls';
 import { isStoragePersisted } from '../../lib/db';
 import { lockHelpAvailable } from '../../lib/lockHelp';
+import { remindersAvailable } from '../../lib/reminders';
 import { hashPin } from '../../lib/pin';
 import { speechAvailable } from '../../lib/playback';
 import { formatDate } from '../../lib/schedule';
@@ -16,12 +19,17 @@ import { useStore } from '../../lib/store';
 import type { Prefs, Security, TextSize } from '../../lib/types';
 import { SetupPage } from './common';
 import { PhoneLockWatchSetting } from './PhoneLockWatchSetting';
+import { CallPermission } from './CallPermission';
+import { ReminderSetting } from './ReminderSetting';
 import { SaveBackupDialog } from './SaveBackupDialog';
 
-const SIZES: Array<{ id: TextSize; label: string }> = [
-  { id: 'standard', label: 'Standard' },
-  { id: 'large', label: 'Large' },
-  { id: 'xlarge', label: 'Extra large' },
+// The same address goes in both stores' privacy policy fields.
+const PRIVACY_POLICY_URL = 'https://github.com/jaewonshim0000-ai/RememberMe/blob/main/PRIVACY.md';
+
+const SIZES: Array<{ id: TextSize; label: string; px: number }> = [
+  { id: 'standard', label: 'Standard', px: 20 },
+  { id: 'large', label: 'Large', px: 26 },
+  { id: 'xlarge', label: 'Extra large', px: 32 },
 ];
 
 export function SetupSettings() {
@@ -61,7 +69,7 @@ export function SetupSettings() {
         <h2 className="card-title" id="text-size-label">
           Text size
         </h2>
-        <div className="segmented" role="radiogroup" aria-labelledby="text-size-label">
+        <div className="size-choices" role="radiogroup" aria-labelledby="text-size-label">
           {SIZES.map((s) => (
             <button
               key={s.id}
@@ -71,7 +79,10 @@ export function SetupSettings() {
               className="segment"
               onClick={() => setPrefs({ textSize: s.id })}
             >
-              {s.label}
+              <span style={{ fontSize: s.px }} aria-hidden>
+                Aa
+              </span>
+              <span>{s.label}</span>
             </button>
           ))}
         </div>
@@ -80,10 +91,10 @@ export function SetupSettings() {
 
       <Card>
         <Switch
-          label="Show Read aloud buttons"
+          label="Show “Read it to me” buttons"
           description={
             speechAvailable()
-              ? 'Words are only spoken when someone taps Read aloud.'
+              ? 'Words are only spoken when someone taps one.'
               : 'This browser cannot read aloud, so the buttons are hidden either way.'
           }
           checked={prefs.readAloud}
@@ -137,6 +148,17 @@ export function SetupSettings() {
         )}
       </Card>
 
+      {!sample && remindersAvailable() ? <ReminderSetting /> : null}
+
+      {!sample && oneTapAvailable() ? (
+        <Card>
+          <h2 className="card-title">
+            <Phone size={24} strokeWidth={2.5} aria-hidden /> Calling
+          </h2>
+          <CallPermission always />
+        </Card>
+      ) : null}
+
       {!sample ? (
         <Card>
           <h2 className="card-title">
@@ -172,13 +194,16 @@ export function SetupSettings() {
           {persistent
             ? 'Everything is kept on this device only. Nothing is uploaded, and nothing is sent automatically.'
             : 'This browser is not letting the app save. Changes last until the page is closed. Nothing is uploaded.'}
-          {data.assistant.enabled
+          {chatOn(data)
             ? " The one exception is Have a chat: what's said in a chat goes to your server and to Anthropic to write the replies."
             : ''}
         </p>
         {persistent && !kept ? (
           <p>This browser may clear RememberMe's data if the phone runs low on space. Keep a recent backup.</p>
         ) : null}
+        <LinkButton href={PRIVACY_POLICY_URL} icon={ShieldCheck} newTab>
+          Read the privacy policy
+        </LinkButton>
         <Button variant="danger" icon={Trash2} onClick={() => setConfirm('erase')}>
           Erase everything
         </Button>

@@ -1,4 +1,10 @@
+import { pickForDay } from './schedule';
+import type { AppData } from './types';
+
 /** Words for the gentle activities. Nothing here has a wrong answer. */
+
+/** For someone up in the night, unless the Helper has written their own. True, calm, and nothing to do. */
+export const NIGHT_WORDS = "It's dark outside, and most people are asleep. Everything is all right. You can go back to bed.";
 
 /** Asked about a photo when the Helper hasn't written a question. They never ask the person to remember. */
 export const PHOTO_PROMPTS: readonly string[] = [
@@ -34,3 +40,15 @@ export const SAYINGS: ReadonlyArray<readonly [start: string, ending: string]> = 
   ['Look before', 'you leap.'],
   ['Make hay', 'while the sun shines.'],
 ];
+
+/** Things to say first in Have a chat, since starting can be the hard part. Tapping one says it for them. */
+export function chatStarters(data: AppData, now: Date): string[] {
+  // Only names a memory or the plan when the Helper lets Claude know about them.
+  const memory = data.assistant.shareAbout ? pickForDay(data.memories.filter((m) => m.title.trim()), now) : undefined;
+  return [
+    data.assistant.shareAbout ? "What's happening today?" : 'What day is it today?',
+    memory ? `I'd like to talk about “${memory.title.trim()}”.` : "I'd like to talk about music.",
+    'Tell me something cheerful.',
+    "I'm feeling a bit worried.",
+  ];
+}

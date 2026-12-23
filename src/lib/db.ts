@@ -1,4 +1,5 @@
-import { isNative } from './native';
+import { FileBackend } from './files';
+import { isIos, isNative } from './native';
 import type { MediaId, MediaRecord } from './types';
 
 /**
@@ -216,6 +217,7 @@ export class MemoryBackend implements Backend {
 }
 
 export async function openBackend(): Promise<Backend> {
+  if (isIos()) return new FileBackend();
   try {
     if (typeof indexedDB === 'undefined') throw new Error('IndexedDB unavailable');
     return new IdbBackend(await openIdb());
@@ -226,7 +228,7 @@ export async function openBackend(): Promise<Backend> {
 
 /** Asks the browser not to clear RememberMe's data when space runs low. */
 export async function persistStorage(): Promise<boolean> {
-  // The Android app's storage is private to it and kept until uninstall.
+  // The app's own storage is private to it and kept until uninstall.
   if (isNative()) return true;
   try {
     return (await navigator.storage?.persist?.()) ?? false;

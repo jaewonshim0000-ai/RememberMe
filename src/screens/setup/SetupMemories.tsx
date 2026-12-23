@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, ChoiceField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { AudioField, ChoiceField, Field, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { Photo } from '../../components/Photo';
-import { AudioButton } from '../../components/Sound';
+import { StoriesField } from '../../components/Stories';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
-import { formatDate } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import type { Memory } from '../../lib/types';
-import { SetupPage, useDraft } from './common';
+import { OrderRow, SetupPage, useDraft } from './common';
 
 export function SetupMemories() {
   const { data, save } = useStore();
@@ -38,30 +37,23 @@ export function SetupMemories() {
       </p>
       {memories.length === 0 ? <Notice>No photos yet.</Notice> : null}
       {problem ? <Notice tone="warn">{problem}</Notice> : null}
-      <ul className="memory-setup-list">
-        {memories.map((m, i) => (
-          <li key={m.id} className="memory-setup-row">
-            <Photo photo={m.photo} className="photo-thumb-sm" />
-            <span className="memory-setup-title">{m.title || 'Untitled'}</span>
-            <div className="memory-setup-tools">
-              <button type="button" className="icon-btn" aria-label={`Move ${m.title || 'photo'} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                <ArrowUp size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Move ${m.title || 'photo'} down`}
-                disabled={i === memories.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                <ArrowDown size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-              <button type="button" className="icon-btn" aria-label={`Edit ${m.title || 'photo'}`} onClick={() => navigate(`/setup/memories/${m.id}`)}>
-                <Pencil size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-            </div>
-          </li>
-        ))}
+      <ul className="order-list">
+        {memories.map((m, i) => {
+          const who = data.contacts.filter((c) => c.name.trim() && m.people?.includes(c.id)).map((c) => c.name.trim());
+          const told = m.stories?.length ?? 0;
+          return (
+            <OrderRow
+              key={m.id}
+              thumb={<Photo photo={m.photo && { id: m.photo.id, alt: '' }} className="photo-thumb-sm" />}
+              name={m.title || 'Untitled photo'}
+              sub={[who.join(', '), told ? `${told} ${told === 1 ? 'story' : 'stories'} told` : ''].filter(Boolean).join(' · ')}
+              index={i}
+              count={memories.length}
+              onMove={(delta) => void move(i, delta)}
+              onEdit={() => navigate(`/setup/memories/${m.id}`)}
+            />
+          );
+        })}
       </ul>
       <Button variant="primary" icon={Plus} onClick={() => navigate('/setup/memories/new')}>
         Add a memory
@@ -126,27 +118,21 @@ export function SetupMemoryEdit({ memoryId }: { memoryId: string }) {
       </Card>
       <Card>
         <AudioField label="A short recording (optional)" value={draft.audio} onChange={(audio) => set({ audio })} />
-        <p className="field-hint">A story told by the person or someone they love. It only plays when someone taps Play.</p>
+        <p className="field-hint">A story told by the person or someone they love. It only plays when someone taps it.</p>
+        {draft.audio && people.length ? (
+          <Field label="Whose voice is it?" hint="Their name goes on the button, like “Hear Maya's story”." id="memory-voice">
+            <select id="memory-voice" className="input" value={people.some((c) => c.id === draft.voiceOf) ? draft.voiceOf : ''} onChange={(e) => set({ voiceOf: e.target.value || undefined })}>
+              <option value="">Someone else</option>
+              {people.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name.trim()}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
       </Card>
-      {draft.stories?.length ? (
-        <Card>
-          <h2 className="card-title">Stories they've told</h2>
-          <p className="field-hint">Recorded in Memories, in their own voice.</p>
-          {draft.stories.map((s) => (
-            <div key={s.audio.id} className="story-row">
-              <AudioButton audio={s.audio} label={`Play story from ${formatDate(new Date(s.at))}`} showTranscript={false} />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Remove story from ${formatDate(new Date(s.at))}`}
-                onClick={() => set({ stories: draft.stories?.filter((x) => x !== s) })}
-              >
-                <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-            </div>
-          ))}
-        </Card>
-      ) : null}
+      <StoriesField stories={draft.stories} onChange={(stories) => set({ stories })} />
       {!isNew ? (
         <Button variant="danger" size="md" icon={Trash2} onClick={() => setConfirmRemove(true)}>
           Remove this memory

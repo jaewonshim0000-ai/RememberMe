@@ -1,114 +1,156 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Eye, Quote, Wind } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Images, MessageSquareText, Mic, Music, Smile, Wind } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { FeelBetterButton } from '../../components/FeelBetter';
+import { Big, Foot, Page, Title } from '../../components/Page';
 import { ReadAloudButton } from '../../components/Sound';
-import { Button, Heading, Screen, Stack, TopBar } from '../../components/ui';
-import { pickForDay } from '../../lib/schedule';
+import { Tiles, type Tile } from '../../components/Tiles';
+import { noteFeelBetter } from '../../lib/activity';
+import { chatOn } from '../../lib/assistant';
+import { dayName, partOfDay, pickForDay, plainTime, todayEntries, upNext } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
 import { SAYINGS } from '../../lib/talk';
-import { thumbFor, WideTile } from './Today';
+import { useNow } from '../../lib/useNow';
 
-export function PlayView() {
+const BASE = import.meta.env.BASE_URL ?? '/';
+const cat = <img className="photo" src={`${BASE}demo/cat.svg`} alt="" />;
+
+/** Everything there is to enjoy, one tap from anywhere. */
+export function Enjoy() {
+  const { data } = useStore();
   const { navigate } = useNav();
-  const base = import.meta.env.BASE_URL ?? '/';
+  // A different photo each day, and the one that opens. Not the sample family's cat, which is on Play.
+  const memory = pickForDay(data.memories.filter((m) => m.photo && m.photo.id !== 'demo-cat'), useNow());
+  const paths = { memories: memory ? `/memories/${memory.id}` : '/memories', music: '/music', play: '/play', chat: '/chat' };
+  const tiles: Array<Tile & { id: keyof typeof paths }> = [
+    { id: 'memories', label: 'Memories', photo: memory?.photo, art: <Images size={84} strokeWidth={2} /> },
+    { id: 'music', label: 'Music', photo: data.songs.find((s) => s.photo)?.photo, art: <Music size={84} strokeWidth={2} /> },
+    { id: 'play', label: 'Play', art: cat },
+  ];
+  if (chatOn(data)) tiles.push({ id: 'chat', label: 'Chat', art: <Mic size={84} strokeWidth={2} /> });
   return (
-    <Screen tone="game" top={<TopBar back={{ label: 'Back to Today', onClick: () => navigate('/today') }} getHelp={() => navigate('/help')} />}>
-      <Heading sub="Choose one. There are no scores.">Things to do</Heading>
-      <div className="wide-tiles">
-        <WideTile
-          kind="game"
-          label="Photo match"
-          hint="Find the pairs"
-          thumb={<img className="wide-tile-img" src={`${base}demo/cat.svg`} alt="" />}
-          onClick={() => navigate('/game')}
-        />
-        <WideTile kind="sayings" label="Finish the saying" hint="Old sayings you may know" thumb={thumbFor(null, Quote)} onClick={() => navigate('/sayings')} />
-        <WideTile kind="breathe" label="Breathe with me" hint="A slow, calm minute" thumb={thumbFor(null, Wind)} onClick={() => navigate('/breathe')} />
-      </div>
-    </Screen>
+    <Page tint="cream" bar="enjoy" label="Enjoy" className="hub">
+      <Title>What shall we do?</Title>
+      <Tiles label="Things to enjoy" tiles={tiles} onOpen={(id) => navigate(paths[id])} />
+      <Big
+        look="sun"
+        icon={Smile}
+        onClick={() => {
+          noteFeelBetter();
+          navigate('/better');
+        }}
+      >
+        I feel better now
+      </Big>
+    </Page>
   );
 }
 
-function usePlayTop() {
+/**
+ * After "I feel better now": a warm word, what day it is and what comes next.
+ * The tools they used just before get the credit (see wellbeing.ts).
+ */
+export function Better() {
+  const { data } = useStore();
   const { navigate } = useNav();
-  return <TopBar back={{ label: 'Back to Things to do', short: 'Back', onClick: () => navigate('/play') }} getHelp={() => navigate('/help')} />;
+  const now = useNow();
+  const name = data.profile.preferredName.trim();
+  const { entry, isNow } = upNext(todayEntries(data.schedule, data.routines, now), now);
+  const part = partOfDay(now);
+  return (
+    <Page tint="better" bar={null} className="centred">
+      <Smile size={150} strokeWidth={1.8} aria-hidden />
+      <Title>I'm glad{name ? `, ${name}` : ''}.</Title>
+      <p className="words">
+        It's {dayName(now.getDay(), 'long')} {part}.{' '}
+        {entry && part !== 'night' ? (isNow ? `It's time for: ${entry.label}.` : `Next, at ${plainTime(entry.time)}: ${entry.label}.`) : null}
+      </p>
+      <Foot>
+        <Big look="dark" onClick={() => navigate('/today')}>
+          Back to Today
+        </Big>
+      </Foot>
+    </Page>
+  );
+}
+
+function PlayCard({ label, hint, art, onClick }: { label: string; hint: string; art: ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className="card-row" onClick={onClick}>
+      <span className="card-art" aria-hidden>
+        {art}
+      </span>
+      <span>
+        <b>{label}</b>
+        <span>{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+export function PlayView() {
+  const { navigate } = useNav();
+  return (
+    <Page tint="play" bar="enjoy" back={{ label: 'Back to Enjoy', onClick: () => navigate('/enjoy') }}>
+      <Title>Things to do</Title>
+      <PlayCard label="Photo match" hint="Find two the same" art={cat} onClick={() => navigate('/game')} />
+      <PlayCard label="Old sayings" hint="Finish them together" art={<MessageSquareText size={64} strokeWidth={2} />} onClick={() => navigate('/sayings')} />
+      <PlayCard label="Breathe with me" hint="Slow and calm" art={<Wind size={64} strokeWidth={2} />} onClick={() => navigate('/breathe')} />
+    </Page>
+  );
 }
 
 /** The start of an old saying; the ending shows when asked for. Nothing to type, nothing marked. */
 export function SayingsView() {
-  const top = usePlayTop();
+  const { navigate } = useNav();
   // Starts somewhere new each day.
   const [index, setIndex] = useState(() => SAYINGS.indexOf(pickForDay(SAYINGS, new Date()) ?? SAYINGS[0]));
   const [shown, setShown] = useState(false);
-  const wordsRef = useRef<HTMLParagraphElement>(null);
   const [start, ending] = SAYINGS[index];
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // The button just tapped goes away, so move to the words: screen readers then read the whole saying.
-  useEffect(() => {
-    if (shown) wordsRef.current?.focus({ preventScroll: true });
-  }, [shown]);
+  // The button just tapped changes, so move to the words: screen readers then read the whole saying.
+  useEffect(() => headingRef.current?.focus({ preventScroll: true }), [shown, index]);
 
   return (
-    <Screen
-      tone="game"
-      top={top}
-      footer={
-        <Button
-          icon={ArrowRight}
-          iconEnd
-          onClick={() => {
-            setIndex((index + 1) % SAYINGS.length);
-            setShown(false);
-          }}
-        >
-          Next saying
-        </Button>
-      }
-    >
-      <Heading sub="Say the ending out loud, if you like.">Finish the saying</Heading>
-      <Stack>
-        <p className="saying" ref={wordsRef} tabIndex={-1} aria-live={shown ? undefined : 'polite'}>
-          {start} {shown ? <b>{ending}</b> : <span aria-hidden>…</span>}
-        </p>
-        {shown ? null : (
-          <button type="button" className="btn btn-game btn-xl btn-block" onClick={() => setShown(true)}>
-            <Eye size={26} strokeWidth={2.5} aria-hidden />
-            <span>Show the ending</span>
-          </button>
+    <Page tint="play" bar="enjoy" back={{ label: 'Back to Things to do', onClick: () => navigate('/play') }}>
+      <div className="saying">
+        <p>Do you know this one?</p>
+        <Title headingRef={headingRef}>
+          {start}
+          {shown ? '' : '…'} {shown ? <span>…{ending}</span> : null}
+        </Title>
+      </div>
+      <Foot>
+        {shown ? (
+          <>
+            <ReadAloudButton text={`${start} ${ending}`} label="Say it aloud" />
+            <Big
+              onClick={() => {
+                setIndex((index + 1) % SAYINGS.length);
+                setShown(false);
+              }}
+            >
+              Another one
+            </Big>
+          </>
+        ) : (
+          <Big onClick={() => setShown(true)}>Show me the rest</Big>
         )}
-        <ReadAloudButton text={shown ? `${start} ${ending}` : start} />
-      </Stack>
-    </Screen>
+      </Foot>
+    </Page>
   );
 }
 
-type Breath = 'ready' | 'in' | 'out';
-/** The longer breath out is the calming part. Must match .breath-in and .breath-out in styles.css. */
-const BREATH_MS: Record<Breath, number> = { ready: 2500, in: 4000, out: 6000 };
-const BREATH_WORDS: Record<Breath, string> = { ready: 'Get comfortable', in: 'Breathe in', out: 'Breathe out' };
-
 /** A circle that slowly grows and shrinks to breathe along with. Silent, with no counting and no end. */
 export function BreatheView() {
-  const top = usePlayTop();
-  const { data } = useStore();
-  const [breath, setBreath] = useState<Breath>('ready');
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setBreath(breath === 'in' ? 'out' : 'in'), BREATH_MS[breath]);
-    return () => window.clearTimeout(id);
-  }, [breath]);
-
+  const { route, navigate } = useNav();
   return (
-    <Screen tone="home" band={false} fill top={top}>
-      <Heading sub="Slowly, in and out. Stop whenever you like.">Breathe with me</Heading>
-      <div className="breath">
-        <span className={`breath-circle breath-${breath}`} aria-hidden />
-        <p className="breath-words" role="status">
-          {BREATH_WORDS[breath]}
-        </p>
+    <Page tint="play" bar="enjoy" label="Breathe with me" className="breathe" back={{ label: 'Stop', onClick: () => navigate(route.from === 'today' ? '/today' : '/enjoy') }}>
+      <Title>Breathe in slowly…</Title>
+      <p>…and let it go.</p>
+      <div className="breath" aria-hidden>
+        <span />
       </div>
-      <FeelBetterButton name={data.profile.preferredName} />
-    </Screen>
+    </Page>
   );
 }

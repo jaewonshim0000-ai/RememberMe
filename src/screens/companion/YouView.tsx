@@ -1,124 +1,115 @@
-import { ChevronRight, Music, Settings, UserRound } from 'lucide-react';
+import { Images, Lock, Settings2, UserRound } from 'lucide-react';
+import { songTitle } from '../../app/music';
 import { useNav } from '../../app/nav';
-import { backTarget } from '../../app/paths';
+import { backTarget, withFrom } from '../../app/paths';
+import { Big, Empty, Foot, Page, Part, Title } from '../../components/Page';
 import { Photo } from '../../components/Photo';
+import { PhotoGrid } from '../../components/PhotoGrid';
+import { SongRow } from '../../components/SongRow';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
-import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
-import { noteUse } from '../../lib/activity';
 import { useStore } from '../../lib/store';
-import { sortContacts } from './FamilyViews';
-
-/** "My daughter" reads as "daughter" after the name: "Maya · daughter". */
-function shortRelationship(relationship: string): string {
-  return relationship.trim().replace(/^my\s+/i, '');
-}
+import { sortContacts, VoiceMessage } from './FamilyViews';
 
 export function YouFull() {
   const { data } = useStore();
-  const { route, navigate } = useNav();
+  const { route, navigate, lock } = useNav();
   const back = backTarget(route);
   const p = data.profile;
   const name = p.preferredName.trim();
-  const greeting = name ? `I'm ${name}.` : '';
+  const greeting = `I'm ${name}.`;
   const savedIntro = p.intro.trim();
-  const intro = greeting && savedIntro.startsWith(greeting) ? savedIntro.slice(greeting.length).trimStart() : savedIntro;
+  const intro = name && savedIntro.startsWith(greeting) ? savedIntro.slice(greeting.length).trimStart() : savedIntro;
   const details = p.details.map((d) => d.trim()).filter(Boolean);
   const voices = sortContacts(data.contacts).filter((c) => c.voice);
-  const empty = !name && !intro && !details.length && !p.photo && !p.voice && !voices.length;
-  const songPhoto = data.songs.find((s) => s.photo)?.photo ?? null;
+  const loved = data.memories.filter((m) => m.loved && m.photo);
+  const chapters = p.chapters ?? [];
+  const hasMore = !!(details.length || voices.length || loved.length || data.songs.length);
+  const here = withFrom('/you', route);
 
+  if (route.more) {
+    return (
+      <Page tint="you" bar="today" back={{ label: 'Back to You', onClick: () => navigate(here) }}>
+        <Title>More about me</Title>
+        {details.length ? (
+          <ul className="facts">
+            {details.map((d, i) => (
+              <li key={i}>{d}</li>
+            ))}
+          </ul>
+        ) : null}
+        {voices.length ? (
+          <Part title="Messages from my family">
+            {voices.map((c) => (c.voice ? <VoiceMessage key={c.id} voice={c.voice} name={c.name.trim() || null} quiet /> : null))}
+          </Part>
+        ) : null}
+        {loved.length ? (
+          <Part title="Photos I love">
+            <PhotoGrid memories={loved} />
+          </Part>
+        ) : null}
+        {data.songs.length ? (
+          <Part title="Songs I love">
+            {data.songs.map((s) => (
+              <SongRow key={s.id} song={s} title={songTitle(s)} onClick={() => navigate(`/music/${s.id}`)} />
+            ))}
+          </Part>
+        ) : null}
+      </Page>
+    );
+  }
+
+  const empty = !name && !intro && !p.photo && !p.voice && !chapters.length && !hasMore;
   return (
-    <Screen
-      tone="you"
-      top={<TopBar back={{ label: back.label, onClick: () => navigate(back.path) }} getHelp={() => navigate('/help')} />}
+    <Page
+      tint="you"
+      bar="today"
+      label="You"
+      back={{ label: back.label, onClick: () => navigate(back.path) }}
+      more={hasMore ? { label: 'More about me', onClick: () => navigate(`${here}&more=1`) } : undefined}
     >
-      <Heading icon={UserRound}>You</Heading>
       {empty ? (
-        <Stack>
-          <Notice>Nothing has been written here yet. You can fill this in together with someone you trust.</Notice>
-          <Button variant="quiet" size="md" icon={Settings} onClick={() => navigate('/setup/you')}>
-            Fill it in with Helper setup
-          </Button>
-        </Stack>
+        <>
+          <Title>You</Title>
+          <Empty icon={UserRound} title="Nothing here yet">
+            Who you are, and what matters to you, will be here. You can fill it in together with someone you trust.
+          </Empty>
+        </>
       ) : (
-        <Stack>
-          <div className="you-hero">
-            <Photo photo={p.photo} kind="person" name={name} className="photo-portrait" />
-            {greeting ? <p className="big-cue">{greeting}</p> : null}
-          </div>
-          {intro ? <p className="big-text">{intro}</p> : null}
-          {p.voice || intro || name ? (
-            <div className="you-actions">
-              {p.voice ? <AudioButton audio={p.voice} label="Play my message" className="btn-you" /> : null}
-              {intro || name ? (
-                <ReadAloudButton text={[name ? `You are ${name}.` : '', intro].filter(Boolean).join(' ')} className="btn-you-outline" />
-              ) : null}
-            </div>
-          ) : null}
-          <Card>
-            <h2 className="card-title">Messages from my family</h2>
-            {voices.length ? (
-              <ul className="family-voice-list">
-                {voices.map((c) => {
-                  const who = c.name.trim();
-                  const rel = shortRelationship(c.relationship);
-                  return (
-                    <li key={c.id} className="family-voice">
-                      <div className="family-voice-head">
-                        <Photo photo={c.photo} kind="person" name={c.name} className="photo-avatar-sm" />
-                        <p className="family-voice-title">
-                          {who || 'Someone in your family'}
-                          {rel ? <span className="family-voice-rel"> · {rel}</span> : null}
-                        </p>
-                        {c.voice ? (
-                          <AudioButton
-                            audio={c.voice}
-                            round
-                            label={who ? `Play ${who}'s message` : 'Play their message'}
-                            showTranscript={false}
-                            onPlay={() => noteUse('voice')}
-                          />
-                        ) : null}
-                      </div>
-                      {c.voice?.transcript ? (
-                        <p className="transcript">
-                          <span className="transcript-label">{who ? `What ${who} says: ` : 'What they say: '}</span>“{c.voice.transcript}”
-                        </p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p>No one has recorded a message yet. A helper can add one in Helper setup.</p>
-            )}
-          </Card>
-          {details.length ? (
-            <Card>
-              <h2 className="card-title">About me</h2>
-              <ul className="landmarks about-list">
-                {details.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-          {data.songs.length ? (
-            <button type="button" className="link-row" onClick={() => navigate('/music?from=you')}>
-              <span className="link-row-thumb" aria-hidden>
-                {songPhoto ? <Photo photo={{ id: songPhoto.id, alt: '' }} /> : <Music size={32} strokeWidth={2.25} />}
-              </span>
-              <span className="list-button-text">
-                <span className="wide-tile-label">Songs I love</span>
-                <span className="list-button-sub">
-                  {data.songs.length} favourite {data.songs.length === 1 ? 'song' : 'songs'}
-                </span>
-              </span>
-              <ChevronRight size={28} strokeWidth={2.5} aria-hidden />
-            </button>
-          ) : null}
-        </Stack>
+        <div className="you-top">
+          {p.photo ? <Photo photo={p.photo} kind="person" name={name} /> : null}
+          <Title>{name ? `I'm ${name}` : 'You'}</Title>
+        </div>
       )}
-    </Screen>
+      {intro ? <p className="words you-words">{intro}</p> : null}
+      <Foot>
+        {empty ? (
+          <Big look="line" onClick={() => navigate('/setup/you')}>
+            Fill it in with Helper setup
+          </Big>
+        ) : null}
+        {p.voice ? (
+          <AudioButton audio={p.voice} label="Hear my message" look="big big-fill" />
+        ) : intro ? (
+          <ReadAloudButton text={[name ? `You are ${name}.` : '', intro].filter(Boolean).join(' ')} look="big big-fill" />
+        ) : null}
+        {chapters.length ? (
+          <Big look="line" icon={Images} onClick={() => navigate('/you/story')}>
+            My life story
+          </Big>
+        ) : null}
+      </Foot>
+      <div className="you-last">
+        {data.security.lockEnabled ? (
+          <button type="button" onClick={lock}>
+            <Lock size={24} strokeWidth={2.4} aria-hidden />
+            <span>Lock</span>
+          </button>
+        ) : null}
+        <button type="button" onClick={() => navigate('/setup')}>
+          <Settings2 size={24} strokeWidth={2.4} aria-hidden />
+          <span>For my helper</span>
+        </button>
+      </div>
+    </Page>
   );
 }

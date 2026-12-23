@@ -73,8 +73,8 @@ export function SetupCard() {
       </Card>
 
       <SectionTitle>How the card looks</SectionTitle>
-      <Card>
-        <HelpCardView card={card} preview />
+      <Card className="message-preview">
+        <HelpCardView card={card} />
       </Card>
     </SetupPage>
   );

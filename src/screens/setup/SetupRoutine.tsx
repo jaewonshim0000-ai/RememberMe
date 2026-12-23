@@ -1,15 +1,26 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronRight, Lock, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, DaysField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { AudioField, DaysField, Field, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
+import { Photo } from '../../components/Photo';
 import { ShowBeforeUnlock } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
-import { daysLabel, formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil, pausedStep } from '../../lib/schedule';
+import { daysLabel, formatClock, formatTime, isValidTime, minutesOf, noteTimeOf, noteUntil, pausedStep, USUAL_MINUTES } from '../../lib/schedule';
 import { useStore } from '../../lib/store';
-import type { Approvals, Routine, RoutineStep, Schedule } from '../../lib/types';
-import { SectionTitle, SetupPage, useDraft } from './common';
+import { NIGHT_WORDS } from '../../lib/talk';
+import type { Approvals, Routine, RoutineStep, Schedule, ScheduleItem } from '../../lib/types';
+import { EditFold, MoveTools, SectionTitle, SetupPage, useDraft } from './common';
+
+/** Until then it shows as "Now". */
+const LENGTHS: ReadonlyArray<[minutes: number, label: string]> = [
+  [30, 'About half an hour'],
+  [60, 'About an hour'],
+  [120, 'About 2 hours'],
+  [180, 'About 3 hours'],
+  [300, 'Most of the morning or afternoon'],
+];
 
 interface Draft {
   schedule: Schedule;
@@ -41,11 +52,12 @@ export function SetupRoutine() {
   const noteEnded = !!savedNote && Date.now() >= savedNote.until;
   const s = draft.schedule;
   const setSchedule = (patch: Partial<Schedule>) => setDraft((d) => ({ ...d, schedule: { ...d.schedule, ...patch } }));
-  const invalid = s.items.some((i) => i.label.trim() && !isValidTime(i.time));
+  const needsTime = (i: ScheduleItem) => !!i.label.trim() && !isValidTime(i.time);
+  const invalid = s.items.some(needsTime);
 
   return (
     <SetupPage
-      title="Routine"
+      title="My day"
       dirty={dirty}
       previewSource={{
         ...data,
@@ -55,6 +67,7 @@ export function SetupRoutine() {
       onSave={async () => {
         if (invalid) throw new Error('invalid time');
         const schedule: Schedule = {
+          nightWords: s.nightWords?.trim(),
           lockedCue: s.lockedCue.trim(),
           note: !draft.noteText.trim()
             ? null
@@ -120,49 +133,93 @@ export function SetupRoutine() {
         />
       </Card>
 
+      <Card>
+        <TextArea
+          label="Words for the night"
+          hint={`Today shows these between 10 pm and 5 am, only after unlock. Leave empty to use: “${NIGHT_WORDS}”`}
+          value={s.nightWords ?? ''}
+          onChange={(nightWords) => setSchedule({ nightWords })}
+          rows={3}
+          maxLength={300}
+        />
+      </Card>
+
       <SectionTitle>The plan (only after unlock)</SectionTitle>
       <Card>
         {s.items.length === 0 ? <p className="field-hint">Nothing planned yet.</p> : null}
-        {s.items.map((item, i) => (
-          <div key={item.id} className="schedule-edit-item">
-            <div className="schedule-edit-row">
-              <label className="sr-only" htmlFor={`time-${item.id}`}>
-                Time for item {i + 1}
-              </label>
-              <input
-                id={`time-${item.id}`}
-                className={`input input-time${item.label.trim() && !isValidTime(item.time) ? ' is-invalid' : ''}`}
-                type="time"
-                value={item.time}
-                onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, time: e.target.value } : x)) })}
-              />
-              <label className="sr-only" htmlFor={`label-${item.id}`}>
-                What happens at item {i + 1}
-              </label>
-              <input
-                id={`label-${item.id}`}
-                className="input"
-                value={item.label}
-                placeholder="For example: Lunch"
-                maxLength={80}
-                onChange={(e) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, label: e.target.value } : x)) })}
-              />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Remove ${item.label || `item ${i + 1}`}`}
+        {s.items.map((item, i) => {
+          const what = item.label.trim() || `item ${i + 1}`;
+          const setItem = (patch: Partial<ScheduleItem>) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, ...patch } : x)) });
+          const minutes = item.minutes ?? USUAL_MINUTES;
+          return (
+            <EditFold
+              key={item.id}
+              startOpen={!data.schedule.items.some((x) => x.id === item.id)}
+              lead={<span className="edit-fold-time">{isValidTime(item.time) ? formatTime(item.time) : '–'}</span>}
+              title={item.label.trim() || 'Something new'}
+              // Only what's out of the ordinary, so the day reads at a glance.
+              sub={
+                needsTime(item)
+                  ? 'Needs a time'
+                  : [minutes !== USUAL_MINUTES ? LENGTHS.find(([m]) => m === minutes)?.[1] : '', item.days ? daysLabel(item.days) : ''].filter(Boolean).join(' · ')
+              }
+            >
+              <TextField label="What happens" value={item.label} placeholder="For example: Lunch" maxLength={80} onChange={(label) => setItem({ label })} />
+              <Field label="Time" id={`time-${item.id}`}>
+                <input
+                  id={`time-${item.id}`}
+                  className={`input input-time${needsTime(item) ? ' is-invalid' : ''}`}
+                  type="time"
+                  value={item.time}
+                  onChange={(e) => setItem({ time: e.target.value })}
+                />
+              </Field>
+              <Field label="How long" id={`length-${item.id}`}>
+                <select
+                  id={`length-${item.id}`}
+                  className="input"
+                  aria-label={`How long ${what} lasts`}
+                  value={minutes}
+                  onChange={(e) => setItem({ minutes: Number(e.target.value) })}
+                >
+                  {LENGTHS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <DaysField days={item.days} what={what} onChange={(days) => setItem({ days })} />
+              {data.routines.length ? (
+                <Field label="Steps to get ready first" hint="Today then shows a “Get ready” button for it." id={`ready-${item.id}`}>
+                  <select
+                    id={`ready-${item.id}`}
+                    className="input"
+                    aria-label={`Steps to get ready for ${what}`}
+                    value={data.routines.some((r) => r.id === item.routineId) ? item.routineId : ''}
+                    onChange={(e) => setItem({ routineId: e.target.value || undefined })}
+                  >
+                    <option value="">None</option>
+                    {data.routines.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title || 'Untitled routine'}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
+              <Button
+                variant="quiet"
+                size="md"
+                icon={Trash2}
+                aria-label={`Remove ${what}`}
                 onClick={() => setSchedule({ items: s.items.filter((x) => x.id !== item.id) })}
               >
-                <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-            </div>
-            <DaysField
-              days={item.days}
-              what={item.label.trim() || `item ${i + 1}`}
-              onChange={(days) => setSchedule({ items: s.items.map((x) => (x.id === item.id ? { ...x, days } : x)) })}
-            />
-          </div>
-        ))}
+                Remove
+              </Button>
+            </EditFold>
+          );
+        })}
         {invalid ? (
           <p className="field-error" role="alert">
             Please give every item a time.
@@ -217,7 +274,9 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
       },
   );
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const isNew = !data.routines.some((r) => r.id === draft.id);
+  const saved = data.routines.find((r) => r.id === draft.id);
+  const isNew = !saved;
+  const savedSteps = saved?.steps ?? [];
   const set = (patch: Partial<Routine>) => setDraft((d) => ({ ...d, ...patch }));
   const setStep = (id: string, patch: Partial<RoutineStep>) =>
     setDraft((d) => ({ ...d, steps: d.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
@@ -237,10 +296,10 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
       title={isNew ? 'New routine' : draft.title || 'Routine'}
       dirty={dirty}
       backPath="/setup/routine"
-      backLabel="Back to Routine setup"
+      backLabel="Back to My day setup"
       onSave={async () => {
         if (badTime) throw new Error('invalid time');
-        const steps = draft.steps.filter((s) => s.text.trim() || s.photo || s.audio).map((s) => ({ ...s, text: s.text.trim() }));
+        const steps = draft.steps.filter((s) => s.text.trim() || s.photo || s.audio).map((s) => ({ ...s, text: s.text.trim(), done: s.done?.trim() }));
         const progress = draft.progress && draft.progress.stepIndex <= steps.length ? draft.progress : null;
         const routine: Routine = { ...draft, title: draft.title.trim() || 'Untitled routine', steps, progress };
         const routines = data.routines.some((r) => r.id === routine.id)
@@ -284,36 +343,47 @@ export function SetupRoutineEdit({ routineId }: { routineId: string }) {
 
       <SectionTitle>Steps</SectionTitle>
       {draft.steps.map((step, i) => (
-        <Card key={step.id} className="step-editor">
-          <div className="step-editor-head">
-            <span className="step-editor-num">Step {i + 1}</span>
-            <div className="step-editor-tools">
-              <button type="button" className="icon-btn" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                <ArrowUp size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Move step ${i + 1} down`}
-                disabled={i === draft.steps.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                <ArrowDown size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Remove step ${i + 1}`}
-                onClick={() => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => s.id !== step.id), progress: null }))}
-              >
-                <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-              </button>
-            </div>
-          </div>
-          <TextArea label="What to do" hint="One small step, in plain words." value={step.text} onChange={(v) => setStep(step.id, { text: v })} rows={2} maxLength={200} />
+        <EditFold
+          key={step.id}
+          startOpen={!savedSteps.some((s) => s.id === step.id)}
+          lead={
+            step.photo ? (
+              <Photo photo={{ id: step.photo.id, alt: '' }} className="photo-thumb-sm" />
+            ) : (
+              <span className="edit-fold-num" aria-hidden>
+                {i + 1}
+              </span>
+            )
+          }
+          title={step.text.trim() || 'A new step'}
+          sub={`Step ${i + 1}${step.audio ? ' · has a recording' : ''}`}
+        >
+          <TextArea
+            label="What to do"
+            hint="One small step, in plain words. The first sentence shows large, for example: Pick up your keys. They are in the blue bowl."
+            value={step.text}
+            onChange={(v) => setStep(step.id, { text: v })}
+            rows={3}
+            maxLength={200}
+          />
+          <TextField
+            label="Words on the button (optional)"
+            hint="What they tap when it's done, for example: I have my keys."
+            placeholder="I've done this"
+            value={step.done ?? ''}
+            onChange={(done) => setStep(step.id, { done })}
+            maxLength={40}
+          />
           <PhotoField label="Photo (optional)" value={step.photo} defaultAlt={step.text.trim() || `Step ${i + 1}`} onChange={(photo) => setStep(step.id, { photo })} />
           <AudioField label="Recording (optional)" value={step.audio} onChange={(audio) => setStep(step.id, { audio })} />
-        </Card>
+          <MoveTools
+            what={`step ${i + 1}`}
+            index={i}
+            count={draft.steps.length}
+            onMove={(delta) => move(i, delta)}
+            onRemove={() => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => s.id !== step.id), progress: null }))}
+          />
+        </EditFold>
       ))}
       <Button icon={Plus} onClick={() => setDraft((d) => ({ ...d, steps: [...d.steps, emptyStep()] }))}>
         Add a step

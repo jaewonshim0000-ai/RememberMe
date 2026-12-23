@@ -14,6 +14,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/home/places/space-kitchen')).toMatchObject({ name: 'places', id: 'space-kitchen' });
     expect(parseRoute('/routine/routine-go-out')).toMatchObject({ name: 'routine-play', id: 'routine-go-out' });
     expect(parseRoute('/home?from=evil').from).toBeUndefined();
+    expect(parseRoute('/home?from=today&more=1')).toMatchObject({ name: 'home', from: 'today', more: true });
+    expect(parseRoute('/home').more).toBeUndefined();
   });
 
   it('parses setup sections and rejects unknown ones', () => {
@@ -22,22 +24,34 @@ describe('parseRoute', () => {
     expect(parseRoute('/setup/family/new')).toMatchObject({ name: 'setup', section: 'family', id: 'new' });
     expect(parseRoute('/setup/secrets').name).toBe('not-found');
     expect(parseRoute('/setup/music/new')).toMatchObject({ name: 'setup', section: 'music', id: 'new' });
-    expect(parseRoute('/music?from=you')).toMatchObject({ name: 'music', from: 'you' });
     expect(parseRoute('/setup/insights')).toMatchObject({ name: 'setup', section: 'insights' });
     expect(parseRoute('/setup/chat')).toMatchObject({ name: 'setup', section: 'chat' });
   });
 
   it('parses Photo match and Have a chat', () => {
+    expect(parseRoute('/home/places/space-kitchen/hs-tea')).toMatchObject({ name: 'places', id: 'space-kitchen', item: 'hs-tea' });
+    expect(parseRoute('/music/song-waltz')).toMatchObject({ name: 'song', id: 'song-waltz' });
+    expect(parseRoute('/you/story').name).toBe('story');
+    expect(parseRoute('/needs/pain?from=help')).toMatchObject({ name: 'needs', id: 'pain', from: 'help' });
+    expect(parseRoute('/show').name).toBe('show');
+    expect(parseRoute('/you/other').name).toBe('not-found');
     expect(parseRoute('/game').name).toBe('game');
     expect(parseRoute('/chat').name).toBe('chat');
     expect(parseRoute('/game/extra').name).toBe('not-found');
+    expect(parseRoute('/enjoy').name).toBe('enjoy');
+    expect(parseRoute('/better').name).toBe('better');
+    expect(parseRoute('/enjoy/extra').name).toBe('not-found');
   });
 });
 
 describe('resolveRoute while locked', () => {
   const privateRoutes = [
     '/today',
+    '/enjoy',
+    '/better',
     '/home',
+    '/home?from=today&more=1',
+    '/you?more=1',
     '/home/places',
     '/family',
     '/family/contact-maya',
@@ -46,7 +60,15 @@ describe('resolveRoute while locked', () => {
     '/routine',
     '/routine/routine-go-out',
     '/memories',
+    '/memories/memory-beach',
+    '/you/story',
+    '/home/places/space-kitchen/hs-tea',
+    '/show',
+    '/play',
+    '/sayings',
+    '/breathe',
     '/music',
+    '/music/song-lullaby',
     '/setup/music/song-waltz',
     '/setup',
     '/setup/privacy',
@@ -122,7 +144,7 @@ describe('first run routing', () => {
 describe('the "I need…" board', () => {
   it('parses /needs and keeps it while locked', () => {
     expect(parseRoute('/needs').name).toBe('needs');
-    expect(parseRoute('/needs/x').name).toBe('not-found');
+    expect(parseRoute('/needs/pain/extra').name).toBe('not-found');
     expect(resolveRoute('/needs', false).route.name).toBe('needs');
     expect(resolveRoute('/needs?from=today', true).route.name).toBe('needs');
   });

@@ -4,7 +4,7 @@ import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { PhotoField, TextField } from '../../components/fields';
 import { Switch } from '../../components/Switch';
-import { Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
+import { BrandMark, Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
 import { persistStorage } from '../../lib/db';
 import { newId } from '../../lib/defaults';
 import { hashPin } from '../../lib/pin';
@@ -51,12 +51,29 @@ export function SetupWizard() {
   return (
     <Screen
       tone="helper"
-      top={<TopBar back={step > 1 ? { label: 'Back', onClick: () => void go(step - 1) } : undefined} />}
+      top={
+        <TopBar
+          back={step > 1 ? { label: 'Back', onClick: () => void go(step - 1) } : undefined}
+          left={
+            <span className="brand">
+              <BrandMark />
+              RememberMe
+            </span>
+          }
+        />
+      }
       label="Set up RememberMe"
     >
-      <p className="wizard-count">
-        Step {step} of {total}
-      </p>
+      <div>
+        <p className="wizard-count">
+          Step {step} of {total}
+        </p>
+        <div className="step-progress" aria-hidden>
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={i < step ? 'is-done' : ''} />
+          ))}
+        </div>
+      </div>
       {problem ? <Notice tone="warn">{problem}</Notice> : null}
       {step === 1 ? <HelperPinStep data={data} onNext={next} /> : null}
       {step === 2 ? <AboutStep data={data} onNext={next} /> : null}
@@ -100,6 +117,7 @@ function AboutStep({ data, onNext }: { data: AppData; onNext: Next }) {
         <Button
           variant="primary"
           icon={ArrowRight}
+          iconEnd
           disabled={!trimmed}
           onClick={() => void onNext({ profile: { ...data.profile, preferredName: trimmed, photo } })}
         >
@@ -155,6 +173,7 @@ function HomeStep({ data, onNext, onSkip }: { data: AppData; onNext: Next; onSki
         <Button
           variant="primary"
           icon={ArrowRight}
+          iconEnd
           onClick={() => void onNext({ home: { ...data.home, photo, cue: cue.trim(), address: address.trim() } })}
         >
           Next
@@ -225,7 +244,7 @@ function ContactStep({
             <Notice tone="warn">{error}</Notice>
           </div>
         ) : null}
-        <Button variant="primary" icon={last ? Check : ArrowRight} onClick={next}>
+        <Button variant="primary" icon={last ? Check : ArrowRight} iconEnd={!last} onClick={next}>
           {last ? 'Finish' : 'Next'}
         </Button>
         <Button variant="quiet" size="md" onClick={onSkip}>

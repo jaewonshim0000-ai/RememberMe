@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { noteUse } from '../lib/activity';
 import { foregroundActive, subscribeForeground } from '../lib/playback';
 import { useStore } from '../lib/store';
-import type { AudioRef, Song } from '../lib/types';
+import { partOfDay } from '../lib/schedule';
+import type { AudioRef, Mood, Song } from '../lib/types';
 import { useNav } from './nav';
 
 /** A favourite song that has music to play. */
@@ -23,14 +24,20 @@ export interface Music {
   /** The song playing or next to play. Null when no song has music. */
   current: PlayableSong | null;
   state: MusicState;
-  /** Play, optionally switching to a particular song. */
+  /** Play, optionally switching to a particular song (which ends any chosen mood). */
   play(songId?: string): void;
+  /** The mood chosen this visit: only songs that suit it play, one after another. */
+  mood: Mood | null;
+  /** Moods that have music. */
+  moods: Mood[];
+  playMood(mood: Mood): void;
   pause(): void;
-  next(): void;
 }
 
 /** Gentle enough to sit behind the screen, loud enough to recognise. */
 export const MUSIC_VOLUME = 0.7;
+
+export const MOODS: readonly Mood[] = ['calm', 'cheerful'];
 
 export function songTitle(song: Pick<Song, 'title'>): string {
   return song.title.trim() || 'A favourite song';
@@ -78,23 +85,9 @@ export function useOptionalMusic(): Music | null {
   return useContext(MusicContext);
 }
 
-const CornerContext = createContext(false);
-
-/**
- * Says whether the music button belongs in the top bar here. On only for
- * unlocked screens: locked screens, and previews of them, never show it.
- */
-export function MusicCornerScope({ show, children }: { show: boolean; children: ReactNode }) {
-  return <CornerContext.Provider value={show}>{children}</CornerContext.Provider>;
-}
-
-export function useShowMusicCorner(): boolean {
-  return useContext(CornerContext);
-}
-
 /**
  * Plays favourite music in the background. It starts by itself when the phone
- * is unlocked (unless a helper turned that off, or the person paused it this
+ * is unlocked (unless it's night, a helper turned that off, or the person paused it this
  * visit), keeps going from screen to screen, steps aside for any other sound,
  * and stops while the phone is locked.
  */
@@ -109,7 +102,12 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const userPausedRef = useRef(false);
   const errorsRef = useRef(0);
 
-  const playlist = useMemo(() => data.songs.filter((s): s is PlayableSong => !!s.audio), [data.songs]);
+  const playable = useMemo(() => data.songs.filter((s): s is PlayableSong => !!s.audio), [data.songs]);
+  const moods = useMemo(() => MOODS.filter((m) => playable.some((s) => s.moods?.includes(m))), [playable]);
+  const [chosenMood, setMood] = useState<Mood | null>(null);
+  // A Helper may have changed the songs since: a mood with nothing left to play is dropped.
+  const mood = chosenMood && moods.includes(chosenMood) ? chosenMood : null;
+  const playlist = useMemo(() => (mood ? playable.filter((s) => s.moods?.includes(mood)) : playable), [playable, mood]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const current = playlist.find((s) => s.id === currentId) ?? playlist[0] ?? null;
   const [want, setWant] = useState(false);
@@ -122,8 +120,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const currentAudioId = current?.audio.id ?? null;
   const shouldPlay = want && unlocked && !busy && !onCall && !failed && currentAudioId !== null;
 
-  const latest = useRef({ playlist, current });
-  latest.current = { playlist, current };
+  const latest = useRef({ playable, playlist, current });
+  latest.current = { playable, playlist, current };
 
   const element = useCallback((): HTMLAudioElement => {
     if (!elRef.current) {
@@ -243,9 +241,9 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Start by itself each time the phone is unlocked.
+  // Start by itself each time the phone is unlocked, but never at night: it could wake people, or say it's morning.
   useEffect(() => {
-    if (unlocked && data.prefs.backgroundMusic && !userPausedRef.current && playlist.length > 0) setWant(true);
+    if (unlocked && partOfDay(new Date()) !== 'night' && data.prefs.backgroundMusic && !userPausedRef.current && playlist.length > 0) setWant(true);
     // Only the moment of unlocking matters here.
   }, [unlocked]);
 
@@ -297,7 +295,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   }, [shouldPlay, currentAudioId, element, mediaUrl, start, trackFailed]);
 
   const play = useCallback(
-    (songId?: string) => {
+    (songId?: string, inMood: Mood | null = null) => {
       // Only a tap on Play counts for "What helps"; background music starting by itself doesn't.
       noteUse('music');
       userPausedRef.current = false;
@@ -305,8 +303,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       setFailed(false);
       setBlocked(false);
       setWant(true);
-      const { playlist: list, current: now } = latest.current;
+      const { playable: list, current: now } = latest.current;
       const target = songId ? list.find((s) => s.id === songId) ?? now : now;
+      // Plain Play carries on with the chosen mood; picking a song goes back to all of them.
+      if (songId) setMood(inMood);
       if (!target) return;
       const el = element();
       if (target.id !== now?.id) {
@@ -319,23 +319,27 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     [element, start, unlocked, busy],
   );
 
+  const playMood = useCallback(
+    (next: Mood) => {
+      const { playable: list, current: now } = latest.current;
+      const fits = list.filter((s) => s.moods?.includes(next));
+      const song = fits.find((s) => s.id === now?.id) ?? fits[0];
+      if (song) play(song.id, next);
+    },
+    [play],
+  );
+
   const pause = useCallback(() => {
     userPausedRef.current = true;
     setWant(false);
     element().pause();
   }, [element]);
 
-  const next = useCallback(() => {
-    errorsRef.current = 0;
-    setFailed(false);
-    advance();
-  }, [advance]);
-
   const state: MusicState = failed ? 'failed' : !want ? 'paused' : blocked ? 'blocked' : shouldPlay ? 'playing' : 'waiting';
 
   const value = useMemo<Music>(
-    () => ({ playlist, current, state, play, pause, next }),
-    [playlist, current, state, play, pause, next],
+    () => ({ playlist, current, state, mood, moods, play: (songId) => play(songId), playMood, pause }),
+    [playlist, current, state, mood, moods, play, playMood, pause],
   );
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>;
 }

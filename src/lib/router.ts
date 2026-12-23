@@ -6,16 +6,21 @@ export type RouteName =
   | 'locked-tile'
   | 'locked-call'
   | 'today'
+  | 'enjoy'
+  | 'better'
   | 'home'
   | 'places'
   | 'family'
   | 'contact'
   | 'call'
   | 'you'
+  | 'story'
   | 'routine'
   | 'routine-play'
   | 'memories'
+  | 'show'
   | 'music'
+  | 'song'
   | 'setup'
   | 'welcome'
   | 'needs'
@@ -37,9 +42,13 @@ export interface Route {
   path: string;
   tile?: TileId;
   id?: string;
+  /** The highlight to point out in a familiar place. */
+  item?: string;
   section?: SetupSection;
-  /** Where a detail screen was opened from: the help screen, Today, or You. */
-  from?: 'help' | 'today' | 'you';
+  /** Where a detail screen was opened from: the help screen, or Today. */
+  from?: 'help' | 'today';
+  /** The page behind a screen's "More" button: everything that doesn't fit on one calm page. */
+  more?: true;
 }
 
 const TILES: readonly TileId[] = ['home', 'family', 'you', 'routine'];
@@ -56,11 +65,11 @@ export function parseRoute(rawPath: string): Route {
   const [pathname, queryString = ''] = path.split('?');
   const query = new URLSearchParams(queryString);
   const fromParam = query.get('from');
-  const from: Route['from'] = fromParam === 'help' || fromParam === 'today' || fromParam === 'you' ? fromParam : undefined;
+  const from: Route['from'] = fromParam === 'help' || fromParam === 'today' ? fromParam : undefined;
   const parts = pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
   const normalised = '/' + parts.map(encodeURIComponent).join('/') + (queryString ? `?${queryString}` : '');
-  const base: { path: string; from: Route['from'] } = { path: normalised, from };
-  const [a, b, c] = parts;
+  const base: Pick<Route, 'path' | 'from' | 'more'> = { path: normalised, from, ...(query.has('more') ? { more: true } : {}) };
+  const [a, b, c, d] = parts;
 
   switch (a) {
     case 'lock':
@@ -68,7 +77,7 @@ export function parseRoute(rawPath: string): Route {
     case 'card':
       return parts.length === 1 ? { ...base, name: 'card' } : { ...base, name: 'not-found' };
     case 'needs':
-      return parts.length === 1 ? { ...base, name: 'needs' } : { ...base, name: 'not-found' };
+      return parts.length <= 2 ? { ...base, name: 'needs', id: b } : { ...base, name: 'not-found' };
     case 'welcome':
       return parts.length === 1 ? { ...base, name: 'welcome' } : { ...base, name: 'not-found' };
     case 'start':
@@ -81,10 +90,12 @@ export function parseRoute(rawPath: string): Route {
       }
       return { ...base, name: 'not-found' };
     case 'today':
-      return parts.length === 1 ? { ...base, name: 'today' } : { ...base, name: 'not-found' };
+    case 'enjoy':
+    case 'better':
+      return parts.length === 1 ? { ...base, name: a } : { ...base, name: 'not-found' };
     case 'home':
       if (parts.length === 1) return { ...base, name: 'home' };
-      if (b === 'places' && parts.length <= 3) return { ...base, name: 'places', id: c };
+      if (b === 'places' && parts.length <= 4) return { ...base, name: 'places', id: c, item: d };
       return { ...base, name: 'not-found' };
     case 'family':
       if (parts.length === 1) return { ...base, name: 'family' };
@@ -93,6 +104,7 @@ export function parseRoute(rawPath: string): Route {
     case 'call':
       return parts.length === 2 ? { ...base, name: 'call', id: b } : { ...base, name: 'not-found' };
     case 'you':
+      if (parts.length === 2 && b === 'story') return { ...base, name: 'story' };
       return parts.length === 1 ? { ...base, name: 'you' } : { ...base, name: 'not-found' };
     case 'routine':
       if (parts.length === 1) return { ...base, name: 'routine' };
@@ -101,7 +113,9 @@ export function parseRoute(rawPath: string): Route {
     case 'memories':
       return parts.length <= 2 ? { ...base, name: 'memories', id: b } : { ...base, name: 'not-found' };
     case 'music':
+      if (parts.length === 2) return { ...base, name: 'song', id: b };
       return parts.length === 1 ? { ...base, name: 'music' } : { ...base, name: 'not-found' };
+    case 'show':
     case 'play':
     case 'game':
     case 'sayings':

@@ -4,7 +4,7 @@ const native = vi.hoisted(() => ({ on: false }));
 const fs = vi.hoisted(() => ({ writeFile: vi.fn() }));
 const share = vi.hoisted(() => ({ share: vi.fn() }));
 const tts = vi.hoisted(() => ({ speak: vi.fn(), stop: vi.fn() }));
-vi.mock('../lib/native', () => ({ isNative: () => native.on }));
+vi.mock('../lib/native', () => ({ isNative: () => native.on, isIos: () => false }));
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: fs, Directory: { Cache: 'CACHE' } }));
 vi.mock('@capacitor/share', () => ({ Share: share }));
 vi.mock('@capacitor-community/text-to-speech', () => ({ TextToSpeech: tts }));

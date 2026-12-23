@@ -1,48 +1,26 @@
-import type { ButtonHTMLAttributes, ComponentType, ReactNode } from 'react';
-import { ArrowLeft, Info, LifeBuoy, type LucideProps } from 'lucide-react';
-import { MusicCorner } from './MusicCorner';
+import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentType, type MouseEvent, type ReactNode } from 'react';
+import { ArrowLeft, Info, type LucideProps } from 'lucide-react';
 
 type IconType = ComponentType<LucideProps>;
 
-export type Tone =
-  | 'plain'
-  | 'home'
-  | 'family'
-  | 'you'
-  | 'routine'
-  | 'memories'
-  | 'music'
-  | 'chat'
-  | 'game'
-  | 'call'
-  | 'helper';
-
+/** Helper setup's and first-run pages. The person's own pages use Page in Page.tsx. */
 export function Screen({
   children,
   top,
   footer,
   tone,
-  band = true,
-  fill = false,
   className,
   label,
 }: {
   children: ReactNode;
   top?: ReactNode;
   footer?: ReactNode;
-  tone?: Tone;
-  /** A tinted band behind the top bar and heading. Only for section tones. */
-  band?: boolean;
-  /** Tints the whole screen with the tone colour instead of a band. */
-  fill?: boolean;
+  tone?: 'helper';
   className?: string;
   label?: string;
 }) {
-  const t = tone ?? 'plain';
-  const banded = band && !fill && t !== 'plain' && t !== 'helper' && t !== 'game';
-  const cls = ['screen', `tone-${t}`, banded ? 'has-band' : '', fill ? 'is-fill' : '', className ?? ''].filter(Boolean).join(' ');
   return (
-    <div className={cls} aria-label={label}>
+    <div className={['screen', tone ? `tone-${tone}` : '', className ?? ''].filter(Boolean).join(' ')} aria-label={label}>
       {top}
       <main className="screen-scroll">
         <div className="screen-body">{children}</div>
@@ -52,11 +30,21 @@ export function Screen({
   );
 }
 
+/** Returns to the top when the page shows something new without the address changing, e.g. the next photo. */
+export function useTopOn(shown: unknown) {
+  const last = useRef(shown);
+  useEffect(() => {
+    if (last.current === shown) return;
+    last.current = shown;
+    document.querySelector('.device-screen .screen-scroll')?.scrollTo?.({ top: 0 });
+  }, [shown]);
+}
+
 /** "Back to Today" shows as "Today"; the full words stay as the button's name. */
-function shortBackLabel(label: string): string {
+export function shortBackLabel(label: string): string {
   if (!label.startsWith('Back to ')) return label;
   const rest = label.slice('Back to '.length);
-  if (rest === 'help' || rest === 'the list') return 'Back';
+  if (rest === 'the list') return 'Back';
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
@@ -82,13 +70,11 @@ export function BrandMark({ size = 26 }: { size?: number }) {
 
 export function TopBar({
   back,
-  getHelp,
   left,
   right,
 }: {
   /** `short` overrides the shortened words shown on the button. */
   back?: { label: string; onClick: () => void; short?: string };
-  getHelp?: () => void;
   /** Shown on the left when there is no back button, e.g. the app's name. */
   left?: ReactNode;
   right?: ReactNode;
@@ -104,47 +90,18 @@ export function TopBar({
       ) : (
         (left ?? <span />)
       )}
-      <div className="topbar-right">
-        {right}
-        <MusicCorner />
-        {getHelp ? (
-          <button type="button" className="btn-gethelp-small" onClick={getHelp} aria-label="Get help">
-            <LifeBuoy size={26} strokeWidth={2.5} aria-hidden />
-            <span>Help</span>
-          </button>
-        ) : null}
-      </div>
+      {right ? <div className="topbar-right">{right}</div> : null}
     </header>
   );
 }
 
-export function Heading({
-  children,
-  sub,
-  icon: Icon,
-  media,
-}: {
-  children: ReactNode;
-  sub?: ReactNode;
-  /** A round badge beside the title, in the screen's colour. */
-  icon?: IconType;
-  /** A picture beside the title (Today shows the person's photo). */
-  media?: ReactNode;
-}) {
-  const side = media ?? (Icon ? (
-    <span className="heading-icon" aria-hidden>
-      <Icon size={30} strokeWidth={2.5} />
-    </span>
-  ) : null);
+export function Heading({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
-    <div className={`heading${side ? ' has-side' : ''}`}>
-      {side}
-      <div className="heading-text">
-        <h1 tabIndex={-1} data-screen-heading>
-          {children}
-        </h1>
-        {sub ? <p className="heading-sub">{sub}</p> : null}
-      </div>
+    <div className="heading">
+      <h1 tabIndex={-1} data-screen-heading>
+        {children}
+      </h1>
+      {sub ? <p className="heading-sub">{sub}</p> : null}
     </div>
   );
 }
@@ -195,7 +152,7 @@ export function LinkButton({
   variant?: Variant;
   icon?: IconType;
   children: ReactNode;
-  onClick?: () => void;
+  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
   newTab?: boolean;
 }) {
   return (
@@ -232,6 +189,6 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <section className={`card${className ? ` ${className}` : ''}`}>{children}</section>;
 }
 
-export function Stack({ children, gap = 'md' }: { children: ReactNode; gap?: 'sm' | 'md' | 'lg' }) {
+export function Stack({ children, gap = 'md' }: { children: ReactNode; gap?: 'sm' | 'md' }) {
   return <div className={`stack stack-${gap}`}>{children}</div>;
 }

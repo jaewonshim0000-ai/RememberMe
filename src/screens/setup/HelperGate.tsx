@@ -51,7 +51,7 @@ export function HelperGate({ extraForgotActions }: { extraForgotActions?: (close
           Too many tries. Try again in {secondsLeft} {secondsLeft === 1 ? 'second' : 'seconds'}.
         </Notice>
       ) : null}
-      <PinPad length={HELPER_PIN_LENGTH} onSubmit={submit} disabled={waiting} tone="light" />
+      <PinPad length={HELPER_PIN_LENGTH} onSubmit={submit} disabled={waiting} />
       <Button variant="quiet" size="md" icon={HelpCircle} onClick={() => setForgot('menu')}>
         Forgot the helper PIN?
       </Button>

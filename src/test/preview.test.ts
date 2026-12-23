@@ -50,6 +50,11 @@ describe('buildLockedPreview', () => {
       'Priya',
       data.profile.intro,
       ...data.profile.details,
+      ...data.profile.chapters!.flatMap((c) => [c.title, c.text]),
+      ...data.home.facts!,
+      ...data.profile.needs!,
+      ...data.contacts.flatMap((c) => [...(c.about ?? []), ...(c.birthday ? [c.birthday] : [])]),
+      ...data.songs.flatMap((s) => (s.words ? [s.words] : [])),
       // "Lunch" is part of the approved cue "Lunch at noon", so it is not a secret here.
       ...data.schedule.items.map((i) => i.label).filter((l) => l !== 'Lunch'),
       ...data.routines.map((r) => r.title),
@@ -163,7 +168,7 @@ describe('help card', () => {
     const p = buildLockedPreview(card({ message: '  I am lost.  ', name: true, address: true })(base));
     expect(p.helpCard.message).toBe('I am lost.');
     expect(p.helpCard.name).toBe('Peggy');
-    expect(p.helpCard.address).toBe('14 Elm Street, Riverton RT4 2AB');
+    expect(p.helpCard.address).toBe('14 Elm Street, Riverton, RT4 2AB');
     expect(p.helpCard.contact).toBeNull();
   });
 
@@ -172,13 +177,18 @@ describe('help card', () => {
     const chosen = buildLockedPreview(card({ contact: true })(demo));
     expect(chosen.helpCard.contact).toEqual({
       name: 'Maya',
+      relationship: 'My daughter',
       photo: { id: 'demo-maya', alt: 'Maya smiling, with dark curly hair and a yellow jumper' },
       call: { mode: 'demo' },
     });
 
+    // How they are related shows only if it is allowed before unlock.
+    const unrelated = { ...demo, approvals: { ...demo.approvals, contact: { ...demo.approvals.contact, relationship: false } } };
+    expect(buildLockedPreview(card({ contact: true })(unrelated)).helpCard.contact?.relationship).toBeNull();
+
     const photoOff = { ...demo, approvals: { ...demo.approvals, contact: { ...demo.approvals.contact, photo: false } } };
     const withoutPhoto = buildLockedPreview(card({ contact: true })(photoOff));
-    expect(withoutPhoto.helpCard.contact).toEqual({ name: 'Maya', photo: null, call: { mode: 'demo' } });
+    expect(withoutPhoto.helpCard.contact).toEqual({ name: 'Maya', relationship: 'My daughter', photo: null, call: { mode: 'demo' } });
     expect(withoutPhoto.mediaIds).not.toContain('demo-maya');
 
     const phoneMode = { ...demo, prefs: { ...demo.prefs, callMode: 'phone' as const } };
@@ -186,7 +196,7 @@ describe('help card', () => {
 
     const noneChosen = card({ contact: true })({ ...demo, approvals: { ...demo.approvals, contact: { ...demo.approvals.contact, id: null } } });
     const primary = demo.contacts.find((c) => c.primary)!;
-    expect(buildLockedPreview(noneChosen).helpCard.contact?.name).toBe(primary.name);
+    expect(buildLockedPreview(noneChosen).helpCard.contact).toMatchObject({ name: primary.name, relationship: null });
 
     const noNumber = { ...phoneMode, contacts: phoneMode.contacts.map((c) => ({ ...c, phone: '' })) };
     expect(buildLockedPreview(card({ contact: true })(noNumber)).helpCard.contact?.call).toBeNull();

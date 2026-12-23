@@ -12,6 +12,8 @@ export interface GamePicture {
   photo?: PhotoRef;
   /** …or a picture bundled with the app. */
   src?: string;
+  /** Where to see more of it. Bundled pictures have nowhere to go. */
+  path?: string;
 }
 
 /** Everyday pictures bundled in public/demo/, used when there aren't enough personal photos. Never people. */
@@ -34,18 +36,18 @@ export const GAME_SIZES: readonly GameCards[] = [4, 6, 8];
 export function personalPictures(data: AppData): GamePicture[] {
   const out: GamePicture[] = [];
   const seen = new Set<string>();
-  const add = (photo: PhotoRef | null, label: string) => {
+  const add = (photo: PhotoRef | null, label: string, path: string) => {
     const text = label.trim();
     if (!photo || !text || seen.has(photo.id)) return;
     seen.add(photo.id);
-    out.push({ key: `photo:${photo.id}`, label: text, photo });
+    out.push({ key: `photo:${photo.id}`, label: text, photo, path });
   };
-  add(data.profile.photo, data.profile.preferredName);
-  data.contacts.forEach((c) => add(c.photo, c.name));
-  data.memories.forEach((m) => add(m.photo, m.title));
-  add(data.home.photo, data.home.label);
-  data.home.spaces.forEach((s) => add(s.photo, s.label));
-  data.songs.forEach((s) => add(s.photo, s.title));
+  add(data.profile.photo, data.profile.preferredName, '/you');
+  data.contacts.forEach((c) => add(c.photo, c.name, `/family/${c.id}?from=today`));
+  data.memories.forEach((m) => add(m.photo, m.title, `/memories/${m.id}`));
+  add(data.home.photo, data.home.label, '/home');
+  data.home.spaces.forEach((s) => add(s.photo, s.label, `/home/places/${s.id}`));
+  data.songs.forEach((s) => add(s.photo, s.title, `/music/${s.id}`));
   return out;
 }
 

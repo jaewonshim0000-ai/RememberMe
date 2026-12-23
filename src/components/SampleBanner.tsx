@@ -23,8 +23,8 @@ export function SampleBanner() {
 
   return (
     <div className="sample-banner" role="note">
-      <span>Sample family. Nothing here is real.</span>
-      <button type="button" className="link-button" onClick={() => setAsking(true)}>
+      <span>Made-up sample family</span>
+      <button type="button" onClick={() => setAsking(true)}>
         Set up for real
       </button>
       {problem ? <span role="alert">That didn't work. Please try again.</span> : null}

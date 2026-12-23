@@ -35,6 +35,8 @@ export interface Nav {
   checkHelperPin(entry: string): Promise<'ok' | 'wrong' | 'wait'>;
   /** Starts a fresh session at the right first screen for the saved data. */
   restart(opts?: { unlocked?: boolean; flash?: Flash }): void;
+  /** While set, the phone's or browser's own Back asks first instead of leaving the page. */
+  guardLeaving(ask: ((path: string) => void) | null): void;
   /** Android: this copy of the app was opened over the phone's lock screen, so only help shows. */
   overLock: boolean;
 }
@@ -122,10 +124,23 @@ export function NavProvider({ children }: { children: ReactNode }) {
     [closeGate, setSession, snapshot],
   );
 
+  const guardRef = useRef<((path: string) => void) | null>(null);
+  const guardLeaving = useCallback<Nav['guardLeaving']>((ask) => {
+    guardRef.current = ask;
+  }, []);
+
   // Follow back/forward and hash changes. The first route is set by restart().
   useEffect(() => {
     const onPop = () => {
       const path = currentHashPath();
+      const here = sessionRef.current.view;
+      if (guardRef.current) {
+        // Going back also fires hashchange, once the address below has been put back.
+        if (path === here) return;
+        writeHash(here, false);
+        guardRef.current(path);
+        return;
+      }
       apply(path, 'none', null);
     };
     window.addEventListener('popstate', onPop);
@@ -221,9 +236,10 @@ export function NavProvider({ children }: { children: ReactNode }) {
       isHelperOpen,
       helperWaitUntil: gate.waitUntil,
       checkHelperPin,
+      guardLeaving,
       overLock,
     }),
-    [route, session, flash, navigate, back, doSubmit, lock, restart, isHelperOpen, gate, checkHelperPin, overLock],
+    [route, session, flash, navigate, back, doSubmit, lock, restart, isHelperOpen, gate, checkHelperPin, guardLeaving, overLock],
   );
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
 }

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Keyboard, Mic, RotateCcw, Send, Square } from 'lucide-react';
+import { Keyboard, Mic, RotateCcw, Send, Square, Volume2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { CallAction } from './FamilyViews';
-import { Button, Heading, Notice, Screen, TopBar } from '../../components/ui';
+import { Big, Page, Title } from '../../components/Page';
 import { aboutThem, AssistantError, requestMoodNote, sendChat, trustedContact, type ChatTurn } from '../../lib/assistant';
 import { newId } from '../../lib/defaults';
 import { getVoiceInput, ListenError, type Listening, type VoiceInput } from '../../lib/listen';
 import { claimPlayback, releasePlayback } from '../../lib/playback';
 import { cancelSpeech, speak, speechAvailable } from '../../lib/speech';
 import { useStore } from '../../lib/store';
+import { chatStarters } from '../../lib/talk';
 import { prune } from '../../lib/wellbeing';
 
 type Phase = 'idle' | 'starting' | 'listening' | 'transcribing' | 'thinking';
@@ -198,6 +199,7 @@ export function ChatView() {
         setVoiceInput(input);
         setVoiceServiceFailed(false);
         setProblem(null);
+        setTyping(false);
         return;
       }
     } catch {
@@ -219,150 +221,104 @@ export function ChatView() {
   const lastReply = [...turns].reverse().find((t) => t.role === 'assistant');
   const lastUser = turns[turns.length - 1]?.role === 'user' ? turns[turns.length - 1] : null;
   const talkLabels: Record<Phase, string> = {
-    idle: 'Tap and talk',
-    starting: 'Cancel microphone',
+    idle: 'Tap to talk',
+    starting: 'Cancel',
     listening: "I've finished",
-    transcribing: 'Getting your words…',
+    transcribing: 'One moment…',
     thinking: 'Thinking…',
   };
   const talkLabel = talkLabels[phase];
+  const canTalk = !!voiceInput && !voiceServiceFailed;
+  // While they talk there's one thing to tap: the button that stops it.
+  const showTyping = typing && (phase === 'idle' || phase === 'thinking');
 
-  const lastIndex = turns.length - 1;
-  // The speaking controls sit inside the latest reply, once it has arrived.
-  const replyControls =
-    lastReply && phase === 'idle' && speechAvailable() ? (
-      <span className="chat-chips">
-        {speaking ? (
-          <button type="button" className="chat-chip" onClick={stopSpeaking}>
-            <Square size={18} fill="currentColor" strokeWidth={2} aria-hidden />
-            Stop talking
-          </button>
-        ) : null}
-        <button type="button" className="chat-chip" onClick={() => say(lastReply.text)}>
-          <RotateCcw size={20} strokeWidth={2.5} aria-hidden />
-          Say it again
-        </button>
-      </span>
-    ) : null;
+  const reply = lastReply?.text ?? `Hello${name ? `, ${name}` : ''}. I'm here for a chat.`;
+  const said = [...turns].reverse().find((t) => t.role === 'user');
+  const quiet = phase === 'idle' || phase === 'thinking';
 
   return (
-    <Screen
-      tone="chat"
-      className="chat-screen"
-      top={<TopBar back={{ label: 'Back to Today', onClick: () => navigate('/today') }} getHelp={() => navigate('/help')} />}
-      label="Have a chat"
-    >
-      <Heading icon={Mic} sub="A computer helper to talk with.">
-        Have a chat
-      </Heading>
-
-      <ol className="chat-log" aria-label="The conversation" aria-live="polite">
-        <li className="chat-bubble chat-assistant">
-          Hello{name ? `, ${name}` : ''}. I'm here for a chat. Tap the big button and tell me how you're getting on.
-        </li>
-        {turns.map((t, i) => {
-          const latest = t.role === 'assistant' && i === lastIndex;
-          return (
-            <li key={i} className={`chat-bubble chat-${t.role}${latest ? ' is-latest' : ''}`}>
-              <span>
-                <span className="sr-only">{t.role === 'user' ? 'You said: ' : 'Reply: '}</span>
-                {t.text}
-              </span>
-              {latest ? replyControls : null}
-            </li>
-          );
-        })}
-        {phase === 'thinking' ? (
-          <li className="chat-bubble chat-assistant chat-thinking" aria-label="Thinking">
-            <span aria-hidden>…</span>
-          </li>
-        ) : null}
-      </ol>
-
-      {problem ? <div role="alert"><Notice tone="warn">{problem}</Notice></div> : null}
-      {showCall && trusted ? <CallAction contact={trusted} /> : null}
-      {problem && lastUser && phase === 'idle' ? (
-        <Button icon={RotateCcw} onClick={() => void send(turnsRef.current)}>
-          Try again
-        </Button>
-      ) : null}
-
-      <div className="chat-talk-area">
-        {voiceInput && !voiceServiceFailed ? (
-          <>
-            <button
-              type="button"
-              className={`chat-talk${phase === 'listening' ? ' is-listening' : ''}`}
-              onClick={() => void talk()}
-              disabled={phase === 'thinking' || phase === 'transcribing'}
-              aria-pressed={phase === 'listening'}
-              aria-label={talkLabel}
-            >
-              {phase === 'starting' || phase === 'listening' ? (
-                <Square size={56} fill="currentColor" strokeWidth={2} aria-hidden />
-              ) : (
-                <Mic size={66} strokeWidth={2.25} aria-hidden />
-              )}
-            </button>
-            <p className="chat-talk-label" aria-hidden>
-              {talkLabel}
-            </p>
-            <p className={phase === 'starting' || phase === 'listening' ? 'chat-talk-hint' : 'sr-only'} role="status">
-              {phase === 'starting' ? 'Starting microphone…' : phase === 'listening' ? 'Listening…' : ''}
-            </p>
-          </>
-        ) : null}
-
-        {voiceServiceFailed && voiceInput?.enableOnDevice ? (
-          <Button icon={Mic} onClick={() => void prepareVoice()} disabled={preparingVoice || phase !== 'idle'}>
-            {preparingVoice ? 'Downloading speech support…' : 'Download speech support'}
-          </Button>
-        ) : null}
-
-        {typing ? (
-          <form className="chat-type" onSubmit={onType}>
-            <label htmlFor="chat-type-input" className="field-label">
-              Type what you'd like to say
-            </label>
-            <textarea
-              id="chat-type-input"
-              className="input"
-              rows={2}
-              maxLength={500}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <Button type="submit" variant="primary" icon={Send} disabled={phase !== 'idle' || !draft.trim()}>
-              Send
-            </Button>
-          </form>
-        ) : voiceInput ? (
-          <button
-            type="button"
-            className="link-button chat-type-link"
-            onClick={() => {
-              if (listeningRef.current) {
-                cancelListening();
-                setPhase('idle');
-              }
-              setTyping(true);
-            }}
-          >
-            <Keyboard size={20} strokeWidth={2.5} aria-hidden /> Type instead
+    <Page
+      tint="chat"
+      bar="enjoy"
+      label="Chat"
+      back={{ label: 'Back to Enjoy', onClick: () => navigate('/enjoy') }}
+      corner={
+        canTalk && quiet ? (
+          <button type="button" className="pill pill-more" onClick={() => setTyping(!typing)}>
+            {typing ? <Mic size={26} strokeWidth={2.6} aria-hidden /> : <Keyboard size={26} strokeWidth={2.4} aria-hidden />}
+            <span>{typing ? 'Talk' : 'Type'}</span>
           </button>
-        ) : null}
+        ) : undefined
+      }
+    >
+      {said ? (
+        <div className="chat-said">
+          <p>You said</p>
+          <p>{said.text}</p>
+        </div>
+      ) : null}
+      <div className="chat-reply" aria-live="polite">
+        <Title>{phase === 'thinking' ? '…' : lastUser ? "I didn't hear back." : reply}</Title>
+        {phase === 'thinking' ? <span className="sr-only">Thinking</span> : null}
       </div>
-
-      <button
-        type="button"
-        className="btn btn-secondary btn-md btn-block btn-finish"
-        onClick={() => {
-          endChat();
-          navigate('/today');
-        }}
-      >
-        <span>Finish chat</span>
-      </button>
-    </Screen>
+      {/* The keyboard needs the room. */}
+      {!turns.length && phase === 'idle' && !(typing && canTalk) ? (
+        <div className="chat-starters" role="group" aria-label="Things to say">
+          {chatStarters(data, new Date()).map((text) => (
+            <button key={text} type="button" onClick={() => void submit(text)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {lastReply && !lastUser && phase === 'idle' && speechAvailable() ? (
+        <Big look="line" icon={speaking ? Square : Volume2} className="chat-again" onClick={speaking ? stopSpeaking : () => say(lastReply.text)}>
+          {speaking ? 'Stop talking' : 'Say that again'}
+        </Big>
+      ) : null}
+      {problem ? (
+        <p className="aside" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {problem && lastUser && phase === 'idle' ? (
+        <Big look="line" icon={RotateCcw} className="snug" onClick={() => void send(turnsRef.current)}>
+          Try again
+        </Big>
+      ) : null}
+      {showCall && trusted ? <CallAction contact={trusted} /> : null}
+      {voiceServiceFailed && voiceInput?.enableOnDevice ? (
+        <Big look="line" icon={Mic} className="snug" onClick={() => void prepareVoice()} disabled={preparingVoice || phase !== 'idle'}>
+          {preparingVoice ? 'Downloading speech support…' : 'Download speech support'}
+        </Big>
+      ) : null}
+      {showTyping ? (
+        <form className="chat-type" onSubmit={onType}>
+          <label htmlFor="chat-type-input">Type what you'd like to say</label>
+          <textarea id="chat-type-input" rows={2} maxLength={500} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Big type="submit" icon={Send} disabled={phase !== 'idle' || !draft.trim()}>
+            Send
+          </Big>
+        </form>
+      ) : canTalk ? (
+        <button
+          type="button"
+          className={`chat-talk${phase === 'listening' ? ' is-listening' : ''}`}
+          onClick={() => void talk()}
+          disabled={phase === 'thinking' || phase === 'transcribing'}
+          aria-pressed={phase === 'listening'}
+        >
+          {phase === 'starting' || phase === 'listening' ? <Square size={56} fill="currentColor" strokeWidth={2} aria-hidden /> : <Mic size={64} strokeWidth={2} aria-hidden />}
+          <span>{talkLabel}</span>
+        </button>
+      ) : null}
+      <p className="chat-note" role="status">
+        {phase === 'starting'
+          ? 'Starting the microphone…'
+          : phase === 'listening'
+            ? "I'm listening. Tap the button when you've finished."
+            : "You're talking to a computer helper."}
+      </p>
+    </Page>
   );
 }

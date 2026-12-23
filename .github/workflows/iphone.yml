@@ -1,0 +1,104 @@
+# Builds the iPhone app on GitHub's Macs, since that can't be done on Windows.
+# Every push: builds it and taps through it in a simulator.
+# Actions → iPhone app → Run workflow: also signs it and sends it to App Store Connect.
+# Setting that up is in docs/PUBLISHING.md.
+name: iPhone app
+
+on:
+  push:
+    branches: [main, gentler-days]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+
+env:
+  PROJECT: ios/App/App.xcodeproj
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run ios:sync
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild build -quiet -project "$PROJECT" -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Open it and tap through it
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+        run: |
+          curl -fsSL -o maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          unzip -q maestro.zip
+          phone=$(xcrun simctl list devices available | grep 'iPhone 17 Pro Max' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/Build/Products/Release-iphonesimulator/App.app
+          mkdir -p shots && cd shots && ../maestro/bin/maestro --device "$phone" test ../ios/smoke.yaml
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: shots
+          if-no-files-found: ignore
+
+  app-store:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+
+      - name: Build
+        run: |
+          xcodebuild archive -quiet -project "$PROJECT" -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+
+      # Signing happens here, with a certificate Apple keeps, so there is none to look after.
+      - name: Sign and send to App Store Connect
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          KEY: ${{ secrets.APP_STORE_KEY }}
+        run: |
+          for name in TEAM_ID KEY_ID ISSUER_ID KEY; do
+            [ -n "${!name}" ] || { echo "::error::A secret is missing ($name). See docs/PUBLISHING.md."; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$KEY" > "$key"
+          cat > "$RUNNER_TEMP/options.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/export \
+            -exportOptionsPlist "$RUNNER_TEMP/options.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

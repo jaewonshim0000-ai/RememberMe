@@ -1,3 +1,5 @@
+import { BookOpen, ChevronRight } from 'lucide-react';
+import { useNav } from '../../app/nav';
 import { AudioField, ListField, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ShowBeforeUnlock } from '../../components/Switch';
 import { Card } from '../../components/ui';
@@ -26,6 +28,7 @@ export function mergeYouApprovals(base: Approvals, d: Draft): Approvals {
 
 export function SetupYou() {
   const { data, save } = useStore();
+  const { navigate } = useNav();
   const { draft, setDraft, dirty, markSaved } = useDraft<Draft>(() => ({
     profile: data.profile,
     youName: data.approvals.youName,
@@ -38,7 +41,7 @@ export function SetupYou() {
 
   const clean = (d: Draft): Draft => ({
     ...d,
-    profile: { ...d.profile, details: d.profile.details.map((x) => x.trim()).filter(Boolean) },
+    profile: { ...d.profile, details: d.profile.details.map((x) => x.trim()).filter(Boolean), birthday: d.profile.birthday || undefined, needs: d.profile.needs?.map((x) => x.trim()).filter(Boolean) },
   });
 
   return (
@@ -118,7 +121,36 @@ export function SetupYou() {
           placeholder="For example: I grew up by the sea."
           onChange={(details) => setProfile({ details })}
         />
+        <TextField
+          label="Birthday (optional)"
+          type="date"
+          hint="Today says “Happy birthday” on the day. The year is never shown."
+          value={p.birthday ?? ''}
+          onChange={(birthday) => setProfile({ birthday })}
+        />
       </Card>
+      <Card>
+        <ListField
+          label="Their own “I need…” buttons"
+          itemLabel="Button"
+          addLabel="Add a button"
+          items={p.needs ?? []}
+          placeholder="For example: I'd like my glasses."
+          onChange={(needs) => setProfile({ needs })}
+        />
+        <p className="field-hint">These come first on the “I need…” screen, and are spoken aloud. They only show after unlock.</p>
+      </Card>
+      <SectionTitle>Life story</SectionTitle>
+      <button type="button" className="list-button" disabled={dirty} onClick={() => navigate('/setup/you/story')}>
+        <BookOpen size={26} strokeWidth={2.5} aria-hidden />
+        <span className="list-button-text">
+          <span>Write their life story</span>
+          <span className="list-button-sub">
+            {dirty ? 'Save the changes on this page first.' : `${data.profile.chapters?.length || 'No'} ${data.profile.chapters?.length === 1 ? 'chapter' : 'chapters'} so far`}
+          </span>
+        </span>
+        <ChevronRight size={26} strokeWidth={2.5} aria-hidden />
+      </button>
     </SetupPage>
   );
 }

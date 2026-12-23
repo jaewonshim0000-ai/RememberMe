@@ -6,19 +6,46 @@ import {
   formatBirthday,
   isBirthday,
   nextWith,
+  peopleIn,
   pickForDay,
+  plainTime,
   toggleDone,
   isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
 import { noteUntil } from '../lib/schedule';
 import { demoAppData } from '../lib/seed';
+import { splitStep } from '../screens/companion/RoutineViews';
 
 describe('schedule', () => {
   const data = demoAppData();
   const entries = todayEntries(data.schedule, data.routines, new Date(2026, 10, 15));
 
   it('merges plain items and timed routines in time order', () => {
-    expect(entries.map((e) => e.time)).toEqual(['08:00', '08:30', '10:00', '10:30', '12:00', '15:00', '18:00', '21:30']);
-    expect(entries.find((e) => e.time === '10:00')).toMatchObject({ label: 'Get ready to go out', routineId: 'routine-go-out' });
+    expect(entries.map((e) => e.time)).toEqual(['08:00', '10:30', '12:00', '15:00', '18:00', '21:30']);
+    const timed = data.routines.map((r) => (r.id === 'routine-go-out' ? { ...r, scheduleTime: '10:00' } : r));
+    const all = todayEntries(data.schedule, timed, new Date(2026, 10, 15));
+    expect(all.map((e) => e.time)).toEqual(['08:00', '10:00', '10:30', '12:00', '15:00', '18:00', '21:30']);
+    expect(all[1]).toMatchObject({ label: 'Get ready to go out', routineId: 'routine-go-out' });
+  });
+
+  it('offers steps to get ready until they are done that day, and never ones that are gone', () => {
+    const now = new Date(2026, 10, 15, 9, 0);
+    const walk = (routines: typeof data.routines, at = now) => todayEntries(data.schedule, routines, at).find((e) => e.time === '10:30')!.prepId;
+    expect(walk(data.routines)).toBe('routine-go-out');
+    const finished = data.routines.map((r) => ({ ...r, progress: { stepIndex: r.steps.length, updatedAt: now.getTime() } }));
+    expect(walk(finished)).toBeNull();
+    expect(walk(finished, new Date(2026, 10, 16, 9, 0))).toBe('routine-go-out');
+    expect(walk([])).toBeNull();
+  });
+
+  it('says times the short way, as a clock face does', () => {
+    expect(['00:05', '08:00', '12:30', '15:00'].map((t) => plainTime(t))).toEqual(['12:05', '8:00', '12:30', '3:00']);
+    expect(plainTime(new Date(2026, 10, 15, 14, 10))).toBe('2:10');
+  });
+
+  it('shows the first sentence of a step large, and the rest as detail', () => {
+    expect(splitStep('Pick up your keys. They are in the blue bowl.')).toEqual(['Pick up your keys.', 'They are in the blue bowl.']);
+    expect(splitStep('Ring Mrs. Hall at noon')).toEqual(['Ring Mrs. Hall at noon', '']);
+    expect(splitStep('  Lock the door.  ')).toEqual(['Lock the door.', '']);
   });
 
   it('keeps items and routines to their days, and shows those without days every day', () => {
@@ -65,6 +92,29 @@ describe('schedule', () => {
     expect(at(12, 30)).toEqual(['15:00', false]);
     expect(at(10, 30)).toEqual(['10:30', true]);
     expect(at(23, 0)).toEqual([undefined, false]);
+  });
+
+  it('keeps something longer as now for its whole length, with shorter things in the middle', () => {
+    const items = [
+      { id: 'choir', time: '14:00', label: 'Choir', minutes: 120 },
+      { id: 'tea', time: '14:30', label: 'Tea' },
+      { id: 'supper', time: '18:00', label: 'Supper' },
+    ];
+    const at = (h: number, m: number) => {
+      const now = new Date(2026, 10, 15, h, m);
+      const { entry, isNow } = upNext(todayEntries({ lockedCue: '', note: null, items }, [], now), now);
+      return [entry?.label, isNow];
+    };
+    expect(at(14, 10)).toEqual(['Choir', true]);
+    expect(at(14, 40)).toEqual(['Tea', true]);
+    expect(at(15, 30)).toEqual(['Choir', true]);
+    expect(at(16, 0)).toEqual(['Supper', false]);
+  });
+
+  it('finds everyone named in a plan item', () => {
+    const people = [{ name: 'Maya' }, { name: 'Sam' }, { name: 'May' }, { name: ' ' }];
+    expect(peopleIn("Lunch with Maya and Sam's boys", people).map((p) => p.name)).toEqual(['Maya', 'Sam']);
+    expect(peopleIn('Lunch', people)).toEqual([]);
   });
 
   it('counts a pause or a finish only on the day it happened', () => {

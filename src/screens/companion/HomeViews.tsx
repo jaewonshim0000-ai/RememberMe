@@ -1,12 +1,20 @@
-import { useState } from 'react';
-import { ChevronRight, House, Image, MapPin, Navigation } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { House, Navigation, Search } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { backTarget, mapsHref, withFrom } from '../../app/paths';
 import { Modal } from '../../components/Modal';
+import { Big, Empty, Foot, Page, Part, Title } from '../../components/Page';
 import { Photo } from '../../components/Photo';
 import { ReadAloudButton } from '../../components/Sound';
-import { Button, Card, Heading, LinkButton, Notice, Screen, Stack, TopBar } from '../../components/ui';
+import { Button, LinkButton } from '../../components/ui';
 import { useStore } from '../../lib/store';
+import type { FamiliarSpace, Hotspot } from '../../lib/types';
+
+/** "14 Elm Street, Riverton" as its first line, which is what matters most, and the rest. */
+function addressLines(address: string): [string, string] {
+  const [first, ...rest] = address.split(/\s*[,\n]\s*/).filter(Boolean);
+  return [first ?? '', rest.join(', ')];
+}
 
 export function HomeFull() {
   const { data } = useStore();
@@ -16,182 +24,182 @@ export function HomeFull() {
   const back = backTarget(route);
   const address = home.address.trim();
   const cue = home.cue.trim();
+  const facts = (home.facts ?? []).map((f) => f.trim()).filter(Boolean);
+  const landmarks = home.landmarks.map((l) => l.trim()).filter(Boolean);
+  // Photos of places with nothing pointed out in them. The rest show in "Where is my…?".
+  const places = home.spaces.filter((s) => s.photo && !s.hotspots.some((h) => h.label.trim()));
+  const hasThings = home.spaces.some((s) => s.hotspots.some((h) => h.label.trim()));
+  const hasMore = !!(facts.length || landmarks.length || places.length || address);
+  const here = withFrom('/home', route);
 
-  return (
-    <Screen
-      tone="home"
-      top={<TopBar back={{ label: back.label, onClick: () => navigate(back.path) }} getHelp={() => navigate('/help')} />}
-    >
-      <Heading icon={House}>{home.label.trim() || 'Home'}</Heading>
-      <Stack>
-        <Photo photo={home.photo} className="photo-wide"missingText="No photo of home yet" />
-        {cue ? <p className="big-cue">{cue}</p> : null}
-        {cue ? <ReadAloudButton text={cue} block={false} className="btn-pill btn-tone-outline" /> : null}
-
-        <Card>
-          <h2 className="card-title">
-            <MapPin size={24} strokeWidth={2.5} aria-hidden /> My address
-          </h2>
-          {address ? (
-            <>
-              <p className="address">{address}</p>
-              <Button variant="primary" size="xl" icon={Navigation} onClick={() => setConfirmMaps(true)}>
-                Open in maps
-              </Button>
-            </>
-          ) : (
-            <p>No address has been saved yet. A helper can add it in Helper setup.</p>
-          )}
-        </Card>
-
-        {home.landmarks.length ? (
-          <Card>
-            <h2 className="card-title">Landmarks near home</h2>
-            <ul className="landmarks">
-              {home.landmarks.map((l, i) => (
+  if (route.more) {
+    return (
+      <Page tint="home" bar="today" back={{ label: 'Back to Home', onClick: () => navigate(here) }}>
+        <Title>More about home</Title>
+        {facts.length ? (
+          <Part title="About my home">
+            <ul className="facts">
+              {facts.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          </Part>
+        ) : null}
+        {landmarks.length ? (
+          <Part title="Near my home">
+            <ul className="facts">
+              {landmarks.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
             </ul>
-          </Card>
+          </Part>
         ) : null}
-
-        <Card>
-          <h2 className="card-title">Where things are</h2>
-          {home.spaces.length ? (
-            <div className="stack stack-sm">
-              {home.spaces.map((s) => (
-                <button key={s.id} type="button" className="place-row" onClick={() => navigate(withFrom(`/home/places/${s.id}`, route))}>
-                  <span className="place-row-thumb" aria-hidden>
-                    {s.photo ? <Photo photo={{ id: s.photo.id, alt: '' }} /> : <Image size={30} strokeWidth={2.25} />}
-                  </span>
-                  <span className="place-row-label">{s.label || 'A familiar place'}</span>
-                  <ChevronRight size={28} strokeWidth={2.5} aria-hidden />
-                </button>
-              ))}
+        {places.map((s) => (
+          <Part key={s.id} title={s.label || 'A familiar place'}>
+            <Photo photo={s.photo} className="page-photo" />
+          </Part>
+        ))}
+        <ReadAloudButton text={[...facts, ...landmarks].join(' ')} />
+        {address ? (
+          <Big icon={Navigation} onClick={() => setConfirmMaps(true)}>
+            See it on a map
+          </Big>
+        ) : null}
+        {confirmMaps ? (
+          <Modal title="Open your address in maps?" onClose={() => setConfirmMaps(false)}>
+            <div className="modal-body">
+              <p>This opens your maps app with your home address. Your address leaves RememberMe when you do this.</p>
             </div>
-          ) : (
-            <p>No familiar places have been added yet. A helper can add them in Helper setup.</p>
-          )}
-        </Card>
-      </Stack>
+            <div className="modal-actions">
+              <LinkButton href={mapsHref(address)} variant="primary" icon={Navigation} newTab onClick={() => setConfirmMaps(false)}>
+                Open maps
+              </LinkButton>
+              <Button onClick={() => setConfirmMaps(false)} data-autofocus>
+                Not now
+              </Button>
+            </div>
+          </Modal>
+        ) : null}
+      </Page>
+    );
+  }
 
-      {confirmMaps ? (
-        <Modal title="Open your address in maps?" onClose={() => setConfirmMaps(false)}>
-          <div className="modal-body">
-            <p>This opens your maps app with your home address. Your address leaves RememberMe when you do this.</p>
-          </div>
-          <div className="modal-actions">
-            <LinkButton href={mapsHref(address)} variant="primary" icon={Navigation} newTab onClick={() => setConfirmMaps(false)}>
-              Open maps
-            </LinkButton>
-            <Button onClick={() => setConfirmMaps(false)} data-autofocus>
-              Not now
-            </Button>
-          </div>
-        </Modal>
+  const [street, town] = addressLines(address);
+  return (
+    <Page
+      tint="home"
+      bar="today"
+      label="Home"
+      back={{ label: back.label, onClick: () => navigate(back.path) }}
+      more={hasMore ? { label: 'More about home', onClick: () => navigate(`${here}&more=1`) } : undefined}
+    >
+      {home.photo ? <Photo photo={home.photo} className="page-photo" /> : null}
+      <Title className={cue ? 'cue' : undefined}>{cue || home.label.trim() || 'Home'}</Title>
+      {address ? (
+        <div className="address">
+          <p>My address</p>
+          <p className="address-street">{street}</p>
+          {town ? <p className="address-town">{town}</p> : null}
+        </div>
       ) : null}
-    </Screen>
+      {!home.photo && !cue && !address && !hasThings && !hasMore ? (
+        <Empty icon={House} title="Nothing here yet">
+          A photo of your home, your address and where things are will be here. A helper can add them in Helper setup.
+        </Empty>
+      ) : null}
+      <Foot>
+        <ReadAloudButton text={[cue, address ? `My address is ${address}.` : ''].filter(Boolean).join(' ')} />
+        {hasThings ? (
+          <Big icon={Search} className="snug" onClick={() => navigate(withFrom('/home/places', route))}>
+            Where is my…?
+          </Big>
+        ) : null}
+      </Foot>
+    </Page>
   );
 }
 
-/** A wide photo of a familiar space with tappable highlights of where things usually are. */
-export function Places() {
+/** Points to something on a photo of the room it lives in. */
+export function WhereIsMy() {
   const { data } = useStore();
   const { route, navigate } = useNav();
-  const spaces = data.home.spaces;
-  const space = spaces.find((s) => s.id === route.id) ?? spaces[0];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedIndex = space ? space.hotspots.findIndex((h) => h.id === selectedId) : -1;
-  const selected = selectedIndex >= 0 && space ? space.hotspots[selectedIndex] : null;
-  const backPath = withFrom('/home', route);
+  const things = data.home.spaces.flatMap((space) => space.hotspots.filter((h) => h.label.trim()).map((thing) => ({ space, thing })));
+  const [chosen, setChosen] = useState<string | null>(null);
+  /** The photo's width for its height, so it can be made to fit. */
+  const [shape, setShape] = useState(4 / 3);
+  const shown: { space: FamiliarSpace; thing: Hotspot } | undefined =
+    things.find((t) => t.thing.id === (chosen ?? route.item)) ?? things.find((t) => t.space.id === route.id) ?? things[0];
+  const howTo = data.routines.find((r) => r.id === shown?.thing.routineId && r.steps.length);
+  const back = { label: 'Back to Home', onClick: () => navigate(withFrom('/home', route)) };
 
+  if (!shown) {
+    return (
+      <Page tint="home" bar="today" back={back}>
+        <Title>Where is my…?</Title>
+        <Empty icon={Search} title="Nothing here yet">
+          Where to find your things will be here. A helper can add them in Helper setup.
+        </Empty>
+      </Page>
+    );
+  }
+
+  const { space, thing } = shown;
   return (
-    <Screen
-      tone="home"
-      top={<TopBar back={{ label: 'Back to Home', onClick: () => navigate(backPath) }} getHelp={() => navigate('/help')} />}
-    >
-      <Heading sub={space ? 'Tap a number to see where something is.' : undefined}>
-        {space ? space.label || 'A familiar place' : 'Where things are'}
-      </Heading>
-      {!space ? (
-        <Notice>No familiar places have been added yet. A helper can add them in Helper setup.</Notice>
-      ) : (
-        <Stack>
-          {spaces.length > 1 ? (
-            <div className="segmented" role="group" aria-label="Choose a place">
-              {spaces.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={s.id === space.id}
-                  className="segment"
-                  onClick={() => {
-                    setSelectedId(null);
-                    navigate(withFrom(`/home/places/${s.id}`, route), { replace: true });
-                  }}
-                >
-                  {s.label || 'Place'}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          <HotspotPhoto space={space} selectedId={selectedId} onSelect={setSelectedId} />
-
-          {selected ? (
-            <Card className="hotspot-detail">
-              <h2 className="card-title">
-                <span className="hotspot-num is-selected" aria-hidden>
-                  {selectedIndex + 1}
-                </span>
-                {selected.label}
-              </h2>
-              <p className="big-text">{selected.detail}</p>
-              <ReadAloudButton text={`${selected.label}. ${selected.detail}`} block={false} className="btn-pill" />
-            </Card>
-          ) : null}
-
-          {space.hotspots.length ? (
-            <div className="stack stack-sm" role="group" aria-label="Things in this place">
-              {space.hotspots.map((h, i) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  className="list-button"
-                  aria-pressed={h.id === selectedId}
-                  onClick={() => setSelectedId(h.id)}
-                >
-                  <span className="hotspot-num" aria-hidden>
-                    {i + 1}
-                  </span>
-                  <span className="list-button-text">{h.label}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <Notice>No highlights have been added to this photo yet.</Notice>
-          )}
-        </Stack>
-      )}
-    </Screen>
+    <Page tint="home" bar="today" back={back} className="where">
+      <Title>Where is my…?</Title>
+      {space.photo ? (
+        <div
+          className="where-photo"
+          style={{ '--shape': shape } as CSSProperties}
+          onLoadCapture={(e) => {
+            const img = e.target as HTMLImageElement;
+            if (img.naturalHeight) setShape(img.naturalWidth / img.naturalHeight);
+          }}
+        >
+          <Photo photo={space.photo} />
+          {/* Kept a little way in, so the ring is never cut off by the edge. */}
+          <span style={{ left: `clamp(2.25rem, ${thing.x}%, 100% - 2.25rem)`, top: `clamp(2.25rem, ${thing.y}%, 100% - 2.25rem)` }} aria-hidden />
+        </div>
+      ) : null}
+      <p className="where-words" aria-live="polite">
+        <span className="sr-only">{thing.label}: </span>
+        {thing.detail.trim() || `In this photo of ${space.label.trim() || 'my home'}.`}
+      </p>
+      {howTo ? (
+        <Big look="line" className="snug" onClick={() => navigate(withFrom(`/routine/${howTo.id}`, route))}>
+          {howTo.title}
+        </Big>
+      ) : null}
+      <div className="where-choices" role="group" aria-label="Where is my…?">
+        {things.map((t) => (
+          <button key={t.thing.id} type="button" aria-pressed={t.thing === thing} onClick={() => setChosen(t.thing.id)}>
+            {t.thing.label}
+          </button>
+        ))}
+      </div>
+    </Page>
   );
 }
 
+/** A photo with numbered highlights, for Helper setup. */
 export function HotspotPhoto({
   space,
   selectedId,
   onSelect,
   onPhotoClick,
+  placing = false,
 }: {
   space: { photo: { id: string; alt: string } | null; hotspots: Array<{ id: string; x: number; y: number; label: string }> };
   selectedId: string | null;
   onSelect: (id: string) => void;
   /** Used by the editor to place a new highlight. Receives percentages. */
   onPhotoClick?: (x: number, y: number) => void;
+  /** The next tap says where a highlight goes, even on top of another one. */
+  placing?: boolean;
 }) {
   return (
     <div
-      className={`hotspot-wrap${onPhotoClick ? ' is-editing' : ''}`}
+      className={`hotspot-wrap${onPhotoClick ? ' is-editing' : ''}${placing ? ' is-placing' : ''}`}
       onClick={(e) => {
         if (!onPhotoClick || (e.target as HTMLElement).closest('.hotspot')) return;
         const rect = e.currentTarget.getBoundingClientRect();

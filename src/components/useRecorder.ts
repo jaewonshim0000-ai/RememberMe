@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { claimPlayback, releasePlayback } from '../lib/playback';
+import { isNative } from '../lib/native';
 import { useStore } from '../lib/store';
 import type { MediaId } from '../lib/types';
 
@@ -88,7 +89,7 @@ export function useRecorder({
       const reason = e instanceof DOMException ? e.name : '';
       setError(
         reason === 'NotAllowedError'
-          ? `The microphone is blocked. Allow the microphone for this site in the browser's settings, then try again. You can also ${otherwise}.`
+          ? `The microphone is blocked. Allow ${isNative() ? "it for RememberMe in the phone's settings" : "the microphone for this site in the browser's settings"}, then try again. You can also ${otherwise}.`
           : reason === 'NotFoundError'
             ? `No microphone was found on this device. You can ${otherwise} instead.`
             : `The microphone isn't available. You can ${otherwise} instead.`,

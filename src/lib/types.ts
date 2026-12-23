@@ -44,6 +44,21 @@ export interface Profile {
   /** Optional personal details, one per line. */
   details: string[];
   voice: AudioRef | null;
+  /** "YYYY-MM-DD". The year is never shown. */
+  birthday?: string;
+  /** Their life story, in order. */
+  chapters?: Chapter[];
+  /** Their own "I need…" buttons, e.g. "I'd like my glasses". Only shown after unlock. */
+  needs?: string[];
+}
+
+export interface Chapter {
+  id: string;
+  title: string;
+  text: string;
+  photo: PhotoRef | null;
+  /** What the person has added in their own voice, oldest first. */
+  stories?: Story[];
 }
 
 export interface Hotspot {
@@ -54,6 +69,8 @@ export interface Hotspot {
   y: number;
   label: string;
   detail: string;
+  /** A step-by-step routine that shows how to use it. Ignored if that routine is gone. */
+  routineId?: string;
 }
 
 /** A wide photo of a familiar space with tappable highlights. */
@@ -72,6 +89,8 @@ export interface Place {
   /** Optional full address. Before unlock, only on the help card, and only if the helper turns it on. */
   address: string;
   landmarks: string[];
+  /** Short facts about living there, e.g. "I've lived here since 1968." */
+  facts?: string[];
   spaces: FamiliarSpace[];
 }
 
@@ -104,8 +123,12 @@ export interface ScheduleItem {
   time: string;
   label: string;
   days?: Days;
+  /** How long it lasts. Missing means about half an hour. */
+  minutes?: number;
   /** When it was last ticked off (ms since epoch). Only counts on that day. */
   doneAt?: number;
+  /** A step-by-step routine to get ready for it. Ignored if that routine is gone. */
+  routineId?: string;
 }
 
 /** A note for today ("You're at the dentist…", "Maya is coming at 2"), shown until a set time. */
@@ -120,6 +143,8 @@ export interface Schedule {
   /** The one cue that may be shown before unlock, e.g. "Lunch at noon". */
   lockedCue: string;
   note: TodayNote | null;
+  /** Shown on Today at night. Blank means the app's own words. */
+  nightWords?: string;
 }
 
 export interface RoutineStep {
@@ -127,6 +152,8 @@ export interface RoutineStep {
   text: string;
   photo: PhotoRef | null;
   audio: AudioRef | null;
+  /** Words on the button that finishes it, e.g. "I have my keys". Blank means "I've done this". */
+  done?: string;
 }
 
 export interface RoutineProgress {
@@ -158,8 +185,16 @@ export interface Song {
   photo: PhotoRef | null;
   /** The song itself: a file the family owns or a recording. Transcript describes the music. */
   audio: AudioRef | null;
+  /** How it feels to hear it, so the person can ask for something calm or cheerful. */
+  moods?: Mood[];
+  /** Contacts it belongs with, by id. */
+  people?: string[];
+  /** The words, for singing along. Typed in by the family. */
+  words?: string;
   order: number;
 }
+
+export type Mood = 'calm' | 'cheerful';
 
 export interface Memory {
   id: string;
@@ -167,6 +202,8 @@ export interface Memory {
   photo: PhotoRef | null;
   caption: string;
   audio: AudioRef | null;
+  /** The contact speaking in `audio`, by id. Ignored if that person is gone. */
+  voiceOf?: string;
   /** Contacts who are in it, by id. Ids of people since removed are ignored. */
   people?: string[];
   /** Something to talk about while looking at it. Blank means one of the app's own. */
@@ -231,6 +268,10 @@ export interface Prefs {
   backgroundMusic: boolean;
   /** How many cards Photo match deals. The last size picked is remembered. */
   gameCards: GameCards;
+  /** Android: a notification when something in the plan starts. */
+  reminders?: boolean;
+  /** Those notifications name the thing, though anyone can read them on the lock screen. */
+  reminderWords?: boolean;
 }
 
 /** A tool in the app that may help someone settle. Credited by "I feel better now". */

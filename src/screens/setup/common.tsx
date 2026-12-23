@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, Eye, Save, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Eye, Save, Trash2, X } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { Button, Heading, Screen, TopBar } from '../../components/ui';
@@ -72,7 +72,7 @@ export function SetupPage({
   children: ReactNode;
   extraFooter?: ReactNode;
 }) {
-  const { navigate } = useNav();
+  const { navigate, guardLeaving } = useNav();
   const { data } = useStore();
   const [leaving, setLeaving] = useState<string | null>(null);
   const [status, setStatus] = useState<SaveStatus>('idle');
@@ -81,6 +81,12 @@ export function SetupPage({
   useEffect(() => {
     if (dirty && status === 'saved') setStatus('idle');
   }, [dirty, status]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    guardLeaving(setLeaving);
+    return () => guardLeaving(null);
+  }, [dirty, guardLeaving]);
 
   const leave = (path: string) => (dirty ? setLeaving(path) : navigate(path));
 
@@ -103,7 +109,7 @@ export function SetupPage({
       top={
         <TopBar
           back={{ label: backLabel, short: backShort, onClick: () => leave(backPath) }}
-          right={data.setup.mode === 'sample' ? <span className="sample-pill">Sample family</span> : undefined}
+          right={data.setup.mode === 'sample' ? <span className="sample-pill">Sample</span> : undefined}
         />
       }
       footer={
@@ -124,8 +130,8 @@ export function SetupPage({
             </p>
             <div className="save-bar-buttons">
               {previewSource ? (
-                <Button size="md" icon={Eye} onClick={() => setPreviewing(true)} block={false} className="grow">
-                  Preview locked view
+                <Button size="md" icon={Eye} aria-label="Preview locked view" onClick={() => setPreviewing(true)} block={false}>
+                  Preview
                 </Button>
               ) : null}
               {onSave ? (
@@ -136,7 +142,6 @@ export function SetupPage({
                   onClick={doSave}
                   disabled={!dirty || status === 'saving'}
                   block={false}
-                  className="grow"
                 >
                   {status === 'saving' ? 'Saving…' : 'Save changes'}
                 </Button>
@@ -171,4 +176,109 @@ export function SetupPage({
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="section-title">{children}</h2>;
+}
+
+/** One of several things to edit on a page. Folded, it says what it is, so a long page stays short. */
+export function EditFold({
+  lead,
+  title,
+  sub,
+  startOpen = false,
+  open,
+  onToggle,
+  children,
+}: {
+  /** A small photo, number or time on the left. */
+  lead?: ReactNode;
+  title: string;
+  sub?: ReactNode;
+  /** Something just added opens ready to fill in. */
+  startOpen?: boolean;
+  /** Set these two when the page decides which one is open. */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const [first] = useState(startOpen);
+  return (
+    <details className="fold edit-fold" open={open ?? first} onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}>
+      <summary>
+        {lead}
+        <span className="list-button-text">
+          <span className="edit-fold-title">{title}</span>
+          {sub ? <span className="list-button-sub">{sub}</span> : null}
+        </span>
+      </summary>
+      <div className="edit-fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** Moves one of several things up or down, or takes it away. */
+export function MoveTools({
+  what,
+  index,
+  count,
+  onMove,
+  onRemove,
+}: {
+  /** e.g. "step 2", for "Move step 2 up". */
+  what: string;
+  index: number;
+  count: number;
+  onMove: (delta: number) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="move-tools">
+      <Button size="md" block={false} icon={ArrowUp} aria-label={`Move ${what} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+        Up
+      </Button>
+      <Button size="md" block={false} icon={ArrowDown} aria-label={`Move ${what} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+        Down
+      </Button>
+      <Button size="md" block={false} variant="quiet" icon={Trash2} aria-label={`Remove ${what}`} onClick={onRemove}>
+        Remove
+      </Button>
+    </div>
+  );
+}
+
+/** A photo or a song in its list: tap it to change it, or move it up and down. */
+export function OrderRow({
+  thumb,
+  name,
+  sub,
+  index,
+  count,
+  onMove,
+  onEdit,
+}: {
+  thumb: ReactNode;
+  name: string;
+  sub?: string;
+  index: number;
+  count: number;
+  onMove: (delta: number) => void;
+  onEdit: () => void;
+}) {
+  return (
+    <li className="order-row">
+      <button type="button" className="order-row-open" aria-label={[`Edit ${name}`, sub].filter(Boolean).join(', ')} onClick={onEdit}>
+        {thumb}
+        <span className="list-button-text">
+          <span className="edit-fold-title">{name}</span>
+          {sub ? <span className="list-button-sub">{sub}</span> : null}
+        </span>
+      </button>
+      <span className="order-row-tools">
+        <button type="button" className="icon-btn" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+          <ArrowUp size={22} strokeWidth={2.5} aria-hidden />
+        </button>
+        <button type="button" className="icon-btn" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+          <ArrowDown size={22} strokeWidth={2.5} aria-hidden />
+        </button>
+      </span>
+    </li>
+  );
 }

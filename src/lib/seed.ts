@@ -1,4 +1,5 @@
 import type { AppData, FeelBetter, MoodNote, ToolId, ToolUse, Wellbeing } from './types';
+import { CHAT_IN_BUILD } from './assistant';
 import { defaultAssistant } from './defaults';
 
 /**
@@ -53,6 +54,33 @@ export function demoAppData(): AppData {
         id: 'demo-peggy-voice',
         transcript: "Hello, it's me, Peggy. You're safe. Take a slow breath. Maya is only a phone call away.",
       },
+      needs: ["I'd like my glasses", "I'd like to sit in the garden"],
+      chapters: [
+        {
+          id: 'chapter-whitby',
+          title: 'Growing up by the sea',
+          text: 'I was born in Whitby. My father mended fishing boats, and we could hear the gulls from our kitchen.',
+          photo: { id: 'demo-beach', alt: 'A sunny beach with a sandcastle and a striped windbreak' },
+        },
+        {
+          id: 'chapter-wedding',
+          title: 'Our wedding day, 1962',
+          text: 'We danced to The Riverside Waltz. It rained all morning, and then the sun came out just in time for the photographs.',
+          photo: { id: 'demo-record-player', alt: 'A red record player with a spinning record on a wooden sideboard' },
+        },
+        {
+          id: 'chapter-piano',
+          title: 'Thirty years of piano lessons',
+          text: 'I taught piano in the front room. Some of my pupils still send me cards at Christmas.',
+          photo: { id: 'demo-piano', alt: 'An upright piano with sheet music and a vase of flowers on top' },
+        },
+        {
+          id: 'chapter-garden',
+          title: 'My rose garden',
+          text: 'I planted the first pink rose the year Maya was born. Now they cover the whole fence.',
+          photo: { id: 'demo-garden', alt: 'Pink and red roses along a wooden fence, with a watering can on the grass' },
+        },
+      ],
     },
     home: {
       label: 'My home',
@@ -61,8 +89,9 @@ export function demoAppData(): AppData {
         alt: 'A blue front door with a brass knocker, and a pot of red geraniums on each side',
       },
       cue: 'My front door is blue, with red flowers on each side.',
-      address: '14 Elm Street, Riverton RT4 2AB',
+      address: '14 Elm Street, Riverton, RT4 2AB',
       landmarks: ['The red post box on the corner', "Rosie's Bakery across the road", 'The big oak tree by the gate'],
+      facts: ["I've lived here since 1968.", 'Biscuit the cat lives here with me.', 'Maya and Sam grew up in this house.'],
       spaces: [
         {
           id: 'space-kitchen',
@@ -73,9 +102,9 @@ export function demoAppData(): AppData {
           },
           hotspots: [
             { id: 'hs-mug', x: 17, y: 27, label: 'Blue mug', detail: 'In the cupboard to the left of the window, bottom shelf.' },
-            { id: 'hs-tea', x: 77.5, y: 53, label: 'Tea bags', detail: 'In the red tin next to the kettle.' },
+            { id: 'hs-tea', x: 77.5, y: 53, label: 'Tea bags', detail: 'In the red tin next to the kettle.', routineId: 'routine-tea' },
             { id: 'hs-milk', x: 94, y: 52, label: 'Milk', detail: 'In the fridge door, on the right.' },
-            { id: 'hs-glasses', x: 33, y: 68, label: 'Spare glasses', detail: 'In the drawer to the left of the sink.' },
+            { id: 'hs-glasses', x: 33, y: 68, label: 'Glasses', detail: 'In the drawer to the left of the sink.' },
           ],
         },
       ],
@@ -114,19 +143,19 @@ export function demoAppData(): AppData {
       {
         id: 'contact-priya',
         name: 'Priya',
-        relationship: 'My care partner',
+        relationship: 'Comes to help me in the mornings',
         photo: null,
         phone: '07700 900789',
         primary: false,
         voice: null,
-        about: ['Comes in the mornings to help.', 'Makes a very good cup of tea.'],
+        about: ['Makes a very good cup of tea.', 'Has a little dog called Pepper.'],
         order: 2,
       },
     ],
     schedule: {
       items: [
-        { id: 'item-breakfast', time: '08:00', label: 'Breakfast' },
-        { id: 'item-walk', time: '10:30', label: 'Walk to the park with Sam' },
+        { id: 'item-breakfast', time: '08:00', label: 'Breakfast', ...(new Date().getHours() >= 8 ? { doneAt: Date.now() } : {}) },
+        { id: 'item-walk', time: '10:30', label: 'Walk to the park with Sam', routineId: 'routine-go-out' },
         { id: 'item-lunch', time: '12:00', label: 'Lunch' },
         { id: 'item-tea', time: '15:00', label: 'Tea with Maya' },
         { id: 'item-dinner', time: '18:00', label: 'Dinner' },
@@ -139,7 +168,7 @@ export function demoAppData(): AppData {
       {
         id: 'routine-go-out',
         title: 'Get ready to go out',
-        scheduleTime: '10:00',
+        scheduleTime: null,
         order: 0,
         progress: null,
         steps: [
@@ -148,31 +177,35 @@ export function demoAppData(): AppData {
             text: 'Put on your green raincoat. It hangs on the hook by the front door.',
             photo: { id: 'demo-jacket', alt: 'A green raincoat hanging on a wooden coat rail beside the blue front door' },
             audio: null,
+            done: 'I have my coat',
           },
           {
             id: 'step-keys',
             text: 'Pick up your keys. They are in the blue bowl on the hall table.',
             photo: { id: 'demo-keys', alt: 'A set of keys with a red key ring in a blue bowl on the hall table' },
             audio: { id: 'demo-step-keys', transcript: 'Your keys are in the blue bowl on the hall table.' },
+            done: 'I have my keys',
           },
           {
             id: 'step-bag',
             text: 'Check your bag has your purse and your glasses.',
             photo: { id: 'demo-bag', alt: 'A brown handbag with a pink purse and a blue glasses case inside' },
             audio: null,
+            done: 'I have my bag',
           },
           {
             id: 'step-door',
             text: 'Close the blue front door behind you.',
             photo: { id: 'demo-front-door', alt: 'The blue front door with red flowers on each side' },
             audio: null,
+            done: "I've closed the door",
           },
         ],
       },
       {
         id: 'routine-dressed',
         title: 'Getting dressed',
-        scheduleTime: '08:30',
+        scheduleTime: null,
         order: 1,
         progress: null,
         steps: [
@@ -181,6 +214,20 @@ export function demoAppData(): AppData {
           { id: 'step-d3', text: 'Put on your trousers.', photo: null, audio: null },
           { id: 'step-d4', text: 'Put on your socks and slippers.', photo: null, audio: null },
           { id: 'step-d5', text: 'Have a look in the mirror. You are all ready.', photo: null, audio: null },
+        ],
+      },
+      {
+        id: 'routine-tea',
+        title: 'Make a cup of tea',
+        scheduleTime: null,
+        order: 2,
+        progress: null,
+        steps: [
+          { id: 'step-t1', text: 'Fill the kettle halfway with water, and switch it on.', photo: null, audio: null },
+          { id: 'step-t2', text: 'Put one tea bag in your blue mug.', photo: null, audio: null },
+          { id: 'step-t3', text: 'When the kettle clicks off, pour the hot water slowly.', photo: null, audio: null },
+          { id: 'step-t4', text: 'Wait a few minutes, then take the tea bag out.', photo: null, audio: null },
+          { id: 'step-t5', text: 'Add a little milk. Your tea is ready.', photo: null, audio: null },
         ],
       },
     ],
@@ -194,6 +241,7 @@ export function demoAppData(): AppData {
           id: 'demo-memory-beach',
           transcript: 'Mum, remember Whitby? Sam dropped his ice cream, and a seagull swooped down and took it!',
         },
+        voiceOf: 'contact-maya',
         people: ['contact-maya', 'contact-sam'],
         prompt: 'What is your favourite thing to do at the seaside?',
         order: 0,
@@ -225,6 +273,7 @@ export function demoAppData(): AppData {
           id: 'demo-maya-hello',
           transcript: "Hi Mum, it's Maya. Give Biscuit a stroke from me. I'll see you on Sunday for tea.",
         },
+        voiceOf: 'contact-maya',
         order: 3,
       },
     ],
@@ -234,9 +283,10 @@ export function demoAppData(): AppData {
         id: 'song-waltz',
         title: 'The Riverside Waltz',
         artist: 'The Riverton Dance Band',
-        note: 'We danced to this at our wedding in 1962. By the end, everyone had joined in.',
+        note: 'We danced to this at our wedding in 1962.',
         photo: { id: 'demo-record-player', alt: 'A red record player with a spinning record on a wooden sideboard' },
         audio: { id: 'demo-song-waltz', transcript: 'A slow, gentle waltz played on a music box.' },
+        moods: ['cheerful'],
         order: 0,
       },
       {
@@ -246,6 +296,11 @@ export function demoAppData(): AppData {
         note: 'I sang this to Maya and Sam every night at bedtime.',
         photo: null,
         audio: { id: 'demo-song-lullaby', transcript: 'A soft, slow lullaby melody played on a music box.' },
+        moods: ['calm'],
+        people: ['contact-maya', 'contact-sam'],
+        // Written for this sample family.
+        words:
+          'Hush now, my darlings, the day is all done,\nThe sea has gone quiet, and down goes the sun.\nThe gulls are all sleeping, the boats are all in,\nSo close your eyes softly, let dreaming begin.',
         order: 1,
       },
       {
@@ -323,7 +378,8 @@ export function sampleWellbeing(now: number): Wellbeing {
         [['memories'], 2],
         [['routine'], 1],
         [['game'], recent ? 3 : 0.3],
-        [['chat'], recent ? 2 : 0.5],
+        // Store builds have no Have a chat, so their sample history never mentions it.
+        [['chat'], CHAT_IN_BUILD ? (recent ? 2 : 0.5) : 0],
         [[], 2],
       ]);
       tools.forEach((tool, i) => uses.push({ at: at - (12 - i * 4) * 60_000, tool }));

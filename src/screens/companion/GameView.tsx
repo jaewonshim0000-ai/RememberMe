@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Check, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Heart, RotateCcw } from 'lucide-react';
 import { useNav } from '../../app/nav';
+import { Big, Foot, Page, Title } from '../../components/Page';
 import { Photo } from '../../components/Photo';
-import { Button, Heading, Screen, TopBar } from '../../components/ui';
 import {
   buildDeck,
   fallbackPictures,
@@ -20,37 +20,8 @@ import { useStore } from '../../lib/store';
 import type { GameCards } from '../../lib/types';
 
 function Picture({ picture }: { picture: GamePicture }) {
-  if (picture.photo) return <Photo photo={{ id: picture.photo.id, alt: '' }} className="game-picture" />;
-  return <img className="photo game-picture" src={picture.src} alt="" />;
-}
-
-/** Three little stars for "You found them all!". */
-function Stars() {
-  return (
-    <svg width="150" height="90" viewBox="0 0 150 90" aria-hidden>
-      <path
-        d="M75 8l9 19 21 3-15 15 4 21-19-10-19 10 4-21-15-15 21-3z"
-        fill="#FFD45C"
-        stroke="#E9B930"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M24 38l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"
-        fill="#F28CB1"
-        stroke="#D9628E"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M126 38l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"
-        fill="#7CC4E8"
-        stroke="#3E9BC9"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  if (picture.photo) return <Photo photo={{ id: picture.photo.id, alt: '' }} />;
+  return <img className="photo" src={picture.src} alt="" />;
 }
 
 /** Photo match: find the pairs. No timer, no score, no losing. */
@@ -61,14 +32,13 @@ export function GameView() {
   const personal = useMemo(() => personalPictures(data), [data]);
   const fallback = useMemo(() => fallbackPictures(import.meta.env.BASE_URL ?? '/'), []);
   const [game, setGame] = useState<GameState>(() => newGame(buildDeck(personal, fallback, size)));
-  const [announcement, setAnnouncement] = useState('');
-  const [matchText, setMatchText] = useState('');
+  /** What the last tap turned up. */
+  const [found, setFound] = useState<{ label: string; pair: boolean } | null>(null);
   const done = isFinished(game);
 
   const deal = (cards: GameCards) => {
     setGame(newGame(buildDeck(personal, fallback, cards)));
-    setAnnouncement('');
-    setMatchText('');
+    setFound(null);
   };
 
   const changeSize = (cards: GameCards) => {
@@ -80,105 +50,83 @@ export function GameView() {
     const result = flipCard(game, index);
     if (result.state === game) return;
     setGame(result.state);
-    if (result.matched) {
-      const finished = isFinished(result.state);
-      setAnnouncement(finished ? `A match! ${result.matched.label}. You found them all!` : `A match! ${result.matched.label}.`);
-      setMatchText(`A match! ${result.matched.label}.`);
-      if (data.prefs.readAloud && speechAvailable()) speak(result.matched.label, () => undefined);
-    } else {
-      const card = result.state.cards[index];
-      setAnnouncement(card.picture.label);
-    }
+    const { label } = result.state.cards[index].picture;
+    setFound({ label, pair: !!result.matched });
+    if (result.matched && data.prefs.readAloud && speechAvailable()) speak(label, () => undefined);
   };
 
   const bigger = GAME_SIZES.find((s) => s > size);
   const smaller = [...GAME_SIZES].reverse().find((s) => s < size);
   const pictures = Array.from(new Map(game.cards.map((c) => [c.picture.key, c.picture])).values());
 
-  const sizes = (
-    <div className="game-sizes">
-      {smaller ? (
-        <Button size="md" icon={Minus} onClick={() => changeSize(smaller)}>
-          Fewer cards
-        </Button>
-      ) : null}
-      {bigger ? (
-        <Button size="md" icon={Plus} onClick={() => changeSize(bigger)}>
-          More cards
-        </Button>
-      ) : null}
-    </div>
-  );
+  const back = { label: 'Back to Things to do', onClick: () => navigate('/play') };
+
+  if (done) {
+    return (
+      <Page tint="play" bar="enjoy" back={back} label="Photo match">
+        <Title>You found them all!</Title>
+        <ul className="photo-grid" aria-label="The pictures you matched">
+          {pictures.map((p) => (
+            <li key={p.key}>
+              {p.path ? (
+                <button type="button" onClick={() => navigate(p.path as string)}>
+                  <Picture picture={p} />
+                  <span>{p.label}</span>
+                </button>
+              ) : (
+                <div>
+                  <Picture picture={p} />
+                  <span>{p.label}</span>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <Foot>
+          <div className="pair">
+            {smaller ? (
+              <Big look="line" onClick={() => changeSize(smaller)}>
+                Fewer photos
+              </Big>
+            ) : null}
+            {bigger ? (
+              <Big look="line" onClick={() => changeSize(bigger)}>
+                More photos
+              </Big>
+            ) : null}
+          </div>
+          <Big icon={RotateCcw} onClick={() => deal(size)}>
+            Play again
+          </Big>
+        </Foot>
+      </Page>
+    );
+  }
 
   return (
-    <Screen tone="game" top={<TopBar back={{ label: 'Back to Things to do', short: 'Back', onClick: () => navigate('/play') }} />} label="Photo match">
-      {done ? (
-        <div className="game-stars">
-          <Stars />
-          <Heading>You found them all!</Heading>
-        </div>
-      ) : (
-        <Heading sub="Find the pairs. Take your time.">Photo match</Heading>
-      )}
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
-
-      {done ? (
-        <>
-          <ul className="game-results" aria-label="The pictures you matched">
-            {pictures.map((p) => (
-              <li key={p.key} className="game-result">
-                <Picture picture={p} />
-                <span className="game-label">{p.label}</span>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="btn btn-game btn-xl btn-block" onClick={() => deal(size)}>
-            <RotateCcw size={26} strokeWidth={2.5} aria-hidden />
-            <span>Play again</span>
-          </button>
-        </>
-      ) : (
-        <>
-          <div className={`game-grid game-grid-${game.cards.length}`}>
-            {game.cards.map((card, i) => {
-              const up = isFaceUp(game, i);
-              const matched = game.matched.includes(i);
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  className={`game-card${up ? ' is-up' : ''}${matched ? ' is-matched' : ''}`}
-                  aria-label={up ? `Card ${i + 1}, ${card.picture.label}${matched ? ', matched' : ''}` : `Card ${i + 1}, face down`}
-                  aria-disabled={matched || undefined}
-                  onClick={() => tap(i)}
-                >
-                  <span className="game-card-inner" aria-hidden>
-                    <span className="game-card-back">?</span>
-                    <span className="game-card-face">
-                      {up ? <Picture picture={card.picture} /> : null}
-                      <span className="game-label">{up ? card.picture.label : ''}</span>
-                      {matched ? (
-                        <span className="game-check">
-                          <Check size={20} strokeWidth={3.5} />
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {matchText ? (
-            <p className="game-status" aria-hidden>
-              {matchText}
-            </p>
-          ) : null}
-        </>
-      )}
-
-      {sizes}
-    </Screen>
+    <Page tint="play" bar="enjoy" back={back} label="Photo match">
+      <div className="told" role="status">
+        <Title>{found ? (found.pair ? `You found ${found.label}!` : found.label) : 'Find two the same'}</Title>
+        <p>{found ? 'Turn over another photo.' : 'Turn over a photo.'}</p>
+      </div>
+      <div className="game">
+        {game.cards.map((card, i) => {
+          const up = isFaceUp(game, i);
+          const matched = game.matched.includes(i);
+          return (
+            <button
+              key={card.id}
+              type="button"
+              className={`game-card${up ? ' is-up' : ''}${matched ? ' is-matched' : ''}`}
+              aria-label={up ? `Photo ${i + 1}, ${card.picture.label}${matched ? ', found' : ''}` : `Turn over photo ${i + 1}`}
+              aria-disabled={matched || undefined}
+              onClick={() => tap(i)}
+            >
+              {up ? <Picture picture={card.picture} /> : <Heart size={60} strokeWidth={2.2} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </Page>
   );
 }

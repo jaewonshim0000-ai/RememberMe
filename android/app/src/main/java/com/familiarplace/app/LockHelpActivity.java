@@ -19,11 +19,15 @@ public class LockHelpActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LockHelpPlugin.class);
+        registerPlugin(RemindersPlugin.class);
+        registerPlugin(CallsPlugin.class);
         if (Build.VERSION.SDK_INT < 27) {
             // ponytail: Android 7 to 8.0 use the old window flag; some may still ask to unlock first.
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
         }
         super.onCreate(savedInstanceState);
+        // Back steps through the help screens, then closes help and leaves the lock screen showing.
+        MainActivity.backGoesBackAPage(this, this::finish);
         KeyguardManager keyguard = getSystemService(KeyguardManager.class);
         if (keyguard == null || !keyguard.isKeyguardLocked()) {
             // Tapped on an unlocked phone: the normal app is the right place.

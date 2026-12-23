@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Lock, Music, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Lock, Music, Plus, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { AudioField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { AudioField, ChoiceField, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { Photo } from '../../components/Photo';
 import { Switch } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
 import { newId } from '../../lib/defaults';
 import { useStore } from '../../lib/store';
-import type { Song } from '../../lib/types';
-import { SetupPage, useDraft } from './common';
+import type { Mood, Song } from '../../lib/types';
+import { OrderRow, SetupPage, useDraft } from './common';
 
 /** Songs are larger than voice notes, so allow bigger files and longer recordings. */
 const MAX_SONG_BYTES = 15 * 1024 * 1024;
@@ -48,7 +48,7 @@ export function SetupMusic() {
       <Card>
         <Switch
           label="Play music in the background"
-          description="Starts by itself each time the phone is unlocked, one song after another. It pauses for voice messages, Read aloud and calls, then carries on. The music button at the top right of the screen pauses it or skips a song."
+          description="Starts by itself each time the phone is unlocked, one song after another, except at night. It pauses for voice messages, reading aloud and calls, then carries on. While it plays, Enjoy shows a music note, and the Music page has a button to stop it."
           checked={data.prefs.backgroundMusic}
           onChange={setBackgroundMusic}
         />
@@ -59,42 +59,27 @@ export function SetupMusic() {
       </p>
       {songs.length === 0 ? <Notice icon={Music}>No songs yet.</Notice> : null}
       {problem ? <Notice tone="warn">{problem}</Notice> : null}
-      <ul className="memory-setup-list">
-        {songs.map((s, i) => {
-          const name = s.title || 'Untitled song';
-          return (
-            <li key={s.id} className="memory-setup-row">
-              {s.photo ? (
-                <Photo photo={s.photo} className="photo-thumb-sm" />
+      <ul className="order-list">
+        {songs.map((s, i) => (
+          <OrderRow
+            key={s.id}
+            thumb={
+              s.photo ? (
+                <Photo photo={{ id: s.photo.id, alt: '' }} className="photo-thumb-sm" />
               ) : (
                 <span className="song-art-sm" aria-hidden>
                   <Music size={24} strokeWidth={2.25} />
                 </span>
-              )}
-              <span className="memory-setup-title">
-                {name}
-                {!s.audio ? <span className="list-button-sub"> · no music yet</span> : null}
-              </span>
-              <div className="memory-setup-tools">
-                <button type="button" className="icon-btn" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                  <ArrowUp size={22} strokeWidth={2.5} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Move ${name} down`}
-                  disabled={i === songs.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  <ArrowDown size={22} strokeWidth={2.5} aria-hidden />
-                </button>
-                <button type="button" className="icon-btn" aria-label={`Edit ${name}`} onClick={() => navigate(`/setup/music/${s.id}`)}>
-                  <Pencil size={22} strokeWidth={2.5} aria-hidden />
-                </button>
-              </div>
-            </li>
-          );
-        })}
+              )
+            }
+            name={s.title || 'Untitled song'}
+            sub={s.audio ? s.artist : 'No music added yet'}
+            index={i}
+            count={songs.length}
+            onMove={(delta) => void move(i, delta)}
+            onEdit={() => navigate(`/setup/music/${s.id}`)}
+          />
+        ))}
       </ul>
       <Button variant="primary" icon={Plus} onClick={() => navigate('/setup/music/new')}>
         Add a song
@@ -121,6 +106,7 @@ export function SetupSongEdit({ songId }: { songId: string }) {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const isNew = !data.songs.some((s) => s.id === draft.id);
   const set = (patch: Partial<Song>) => setDraft((d) => ({ ...d, ...patch }));
+  const people = data.contacts.filter((c) => c.name.trim());
 
   return (
     <SetupPage
@@ -134,6 +120,7 @@ export function SetupSongEdit({ songId }: { songId: string }) {
           title: draft.title.trim() || 'A favourite song',
           artist: draft.artist.trim(),
           note: draft.note.trim(),
+          words: draft.words?.trim(),
         };
         const songs = data.songs.some((s) => s.id === song.id)
           ? data.songs.map((s) => (s.id === song.id ? song : s))
@@ -158,6 +145,34 @@ export function SetupSongEdit({ songId }: { songId: string }) {
           onChange={(v) => set({ note: v })}
           rows={3}
           maxLength={300}
+        />
+        <ChoiceField
+          label="How does it feel?"
+          options={[
+            { id: 'calm', label: 'Calm' },
+            { id: 'cheerful', label: 'Cheerful' },
+          ]}
+          chosen={draft.moods ?? []}
+          onChange={(moods) => set({ moods: moods as Mood[] })}
+        />
+        <p className="field-hint">Music then offers “Something calm” or “Something cheerful”, which play only those songs.</p>
+        {people.length ? (
+          <ChoiceField
+            label="Who does it belong with?"
+            options={people.map((c) => ({ id: c.id, label: c.name.trim() }))}
+            chosen={draft.people ?? []}
+            onChange={(ids) => set({ people: ids })}
+          />
+        ) : null}
+      </Card>
+      <Card>
+        <TextArea
+          label="Words to sing along (optional)"
+          hint="Type each line on its own line. They show in large letters."
+          value={draft.words ?? ''}
+          onChange={(words) => set({ words })}
+          rows={6}
+          maxLength={3000}
         />
       </Card>
       <Card>

@@ -9,6 +9,7 @@ import { helpCardContact, isPreviewEmpty } from '../../lib/preview';
 import { useStore } from '../../lib/store';
 import type { Approvals, PhotoRef } from '../../lib/types';
 import { sortContacts } from '../companion/FamilyViews';
+import { CallPermission } from './CallPermission';
 import { LockedPreviewModal, SetupPage } from './common';
 
 /** A short quote of a saved value, e.g. “My front door is blue…”. */
@@ -77,6 +78,7 @@ export function SetupPrivacy() {
       {!data.security.lockEnabled ? (
         <Notice icon={ShieldCheck}>The lock is off, so nothing here is used right now. Turn the PIN on in Settings to use it.</Notice>
       ) : null}
+      {preview.contact?.call || preview.helpCard.contact?.call ? <CallPermission /> : null}
       {isPreviewEmpty(preview) ? (
         <Notice tone="ok" icon={ShieldCheck}>
           Nothing is shown before unlock. The locked help screen still shows the four buttons, each with a short note.
@@ -172,7 +174,7 @@ export function SetupPrivacy() {
         )}
       </Group>
 
-      <Group title="Routine" icon={<Clock size={22} strokeWidth={2.5} />} colour="#2C7A4B">
+      <Group title="My day" icon={<Clock size={22} strokeWidth={2.5} />} colour="#2C7A4B">
         <Row
           label={lockedCue ? quote(lockedCue) : 'Routine reminder'}
           what="routine reminder"

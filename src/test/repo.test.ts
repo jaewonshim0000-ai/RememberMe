@@ -171,7 +171,9 @@ describe('media', () => {
     const withoutMemories = { ...data, memories: [], songs: data.songs.filter((s) => s.id !== 'song-lullaby') };
     const removed = await collectGarbage(backend, withoutMemories, new Set(['draft']));
     expect(removed).toContain('orphan');
-    expect(removed).toContain('demo-beach');
+    expect(removed).toContain('demo-cat');
+    // Peggy's life story still uses the beach photo.
+    expect(removed).not.toContain('demo-beach');
     expect(removed).toContain('demo-song-lullaby');
     expect(removed).not.toContain('demo-song-waltz');
     expect(removed).not.toContain('draft');
@@ -193,5 +195,21 @@ describe('media', () => {
     expect(mediaRefs(data)).toEqual(['demo-maya']);
     expect(data.profile.photo).toBeNull();
     expect(data.routines[0].steps[1].audio).toBeNull();
+  });
+});
+
+describe('life story media', () => {
+  it('keeps chapter photos and stories, and drops only what is missing', () => {
+    const data = demoAppData();
+    const [first] = data.profile.chapters!;
+    first.photo = { id: 'chapter-photo', alt: '' };
+    first.stories = [
+      { audio: { id: 'told-1', transcript: '' }, at: 1 },
+      { audio: { id: 'told-2', transcript: '' }, at: 2 },
+    ];
+    expect(mediaRefs(data)).toEqual(expect.arrayContaining(['chapter-photo', 'told-1', 'told-2']));
+    const kept = stripMissingMedia(data, new Set(['told-2'])).profile.chapters![0];
+    expect(kept.photo).toBeNull();
+    expect(kept.stories?.map((s) => s.audio.id)).toEqual(['told-2']);
   });
 });

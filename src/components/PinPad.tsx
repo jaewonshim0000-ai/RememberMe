@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Delete } from 'lucide-react';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -18,13 +17,11 @@ export function PinPad({
   length,
   onSubmit,
   disabled = false,
-  tone = 'dark',
   label = 'Number keypad',
 }: {
   length: number;
   onSubmit: (entry: string) => Promise<PinResult | void>;
   disabled?: boolean;
-  tone?: 'dark' | 'light';
   label?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -118,12 +115,12 @@ export function PinPad({
   const locked = disabled || busy;
 
   return (
-    <div className={`pinpad pinpad-${tone}`} ref={rootRef}>
+    <div className="pinpad" ref={rootRef}>
       <div
         key={shake}
         className={`pin-dots${shake ? ' is-shaking' : ''}`}
         role="img"
-        aria-label={`${count} of ${length} numbers entered`}
+        aria-label={`${count} of ${length} numbers typed`}
       >
         {Array.from({ length }, (_, i) => (
           <span key={i} className={`pin-dot${i < count ? ' is-filled' : ''}`} />
@@ -146,12 +143,11 @@ export function PinPad({
         </button>
         <button
           type="button"
-          className="key key-delete"
+          className="key key-undo"
           onClick={erase}
-          aria-label="Delete last number"
           disabled={count === 0 || locked}
         >
-          <Delete size={30} strokeWidth={2.25} aria-hidden />
+          Undo
         </button>
       </div>
     </div>

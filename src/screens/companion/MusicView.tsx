@@ -1,100 +1,141 @@
-import { Music, Pause, Play } from 'lucide-react';
-import { songTitle, useMusic, type PlayableSong } from '../../app/music';
+import { useState } from 'react';
+import { Mic, Music, Pause, Play, Square } from 'lucide-react';
+import { songTitle, useMusic } from '../../app/music';
 import { useNav } from '../../app/nav';
+import { Big, Empty, Foot, Page, Title } from '../../components/Page';
+import { PeopleRow } from '../../components/PeopleRow';
 import { Photo } from '../../components/Photo';
-import { Heading, Notice, Screen, TopBar } from '../../components/ui';
+import { SongRow } from '../../components/SongRow';
 import { useStore } from '../../lib/store';
+import type { Mood } from '../../lib/types';
 
-/** Play or pause one song in the background music player. */
-function SongButton({ song }: { song: PlayableSong }) {
-  const music = useMusic();
-  const title = songTitle(song);
-  const isCurrent = music.current?.id === song.id;
-  const active = isCurrent && (music.state === 'playing' || music.state === 'waiting');
-  return (
-    <div className="sound">
-      <button
-        type="button"
-        className="btn btn-song btn-lg btn-block"
-        onClick={active ? music.pause : () => music.play(song.id)}
-        aria-pressed={active}
-        aria-label={`${active ? 'Pause' : 'Play'}: ${title}`}
-      >
-        {active ? (
-          <Pause size={24} fill="currentColor" strokeWidth={2} aria-hidden />
-        ) : (
-          <Play size={24} fill="currentColor" strokeWidth={2} aria-hidden />
-        )}
-        <span>{active ? 'Pause' : 'Play'}</span>
-      </button>
-      {isCurrent && music.state === 'playing' ? (
-        <p className="song-now">
-          <span className="song-eq" aria-hidden>
-            <span />
-            <span />
-            <span />
-          </span>
-          Playing now
-        </p>
-      ) : null}
-      {song.audio.transcript ? (
-        <p className="transcript">
-          <span className="transcript-label">About this music: </span>“{song.audio.transcript}”
-        </p>
-      ) : null}
-    </div>
-  );
-}
+const MOOD_WORDS: Record<Mood, string> = { calm: 'Calm', cheerful: 'Cheerful' };
 
 /**
- * Favourite music, each with the memory it brings back. Music plays in the
- * background after unlock, one song at a time; Play here picks the song.
+ * One song at a time, with its picture and the memory it brings back: the song
+ * that is playing, or one that was asked for. Songs play one after another and
+ * keep going on other pages until they're stopped.
  */
 export function MusicView() {
   const { data } = useStore();
   const { route, navigate } = useNav();
   const music = useMusic();
-  const back = route.from === 'you' ? { label: 'Back to You', path: '/you' } : { label: 'Back to Today', path: '/today' };
-  const songs = data.songs;
+  const [singing, setSinging] = useState(false);
+  const back = { label: 'Back to Enjoy', onClick: () => navigate('/enjoy') };
 
+  if (!data.songs.length) {
+    return (
+      <Page tint="music" bar="enjoy" back={back}>
+        <Title>Music</Title>
+        <Empty icon={Music} title="No songs yet">
+          The songs you love will be here, ready to play. A helper can add them in Helper setup.
+        </Empty>
+      </Page>
+    );
+  }
+
+  if (route.more) {
+    return (
+      <Page tint="music" bar="enjoy" back={{ label: 'Back to Music', onClick: () => navigate('/music') }}>
+        <Title>All my songs</Title>
+        {data.songs.map((s) => (
+          <SongRow
+            key={s.id}
+            song={s}
+            title={songTitle(s)}
+            onClick={() => {
+              if (s.audio) music.play(s.id);
+              navigate(s.audio ? '/music' : `/music/${s.id}`);
+            }}
+          />
+        ))}
+      </Page>
+    );
+  }
+
+  const song = data.songs.find((s) => s.id === route.id) ?? music.current ?? data.songs[0];
+  const isCurrent = music.current?.id === song.id;
+  const active = music.state === 'playing' || music.state === 'waiting';
+  const on = isCurrent && active;
+  const words = song.words?.trim();
   return (
-    <Screen tone="music" top={<TopBar back={{ label: back.label, onClick: () => navigate(back.path) }} getHelp={() => navigate('/help')} />}>
-      <Heading icon={Music} sub="Songs I love">
-        Music
-      </Heading>
-      {songs.length === 0 ? (
-        <Notice icon={Music}>No favourite music has been added yet. A helper can add songs in Helper setup.</Notice>
+    <Page
+      tint="music"
+      bar="enjoy"
+      label="Music"
+      back={back}
+      more={data.songs.length > 1 ? { label: 'More songs', onClick: () => navigate('/music?more=1') } : undefined}
+    >
+      {singing && words ? (
+        <p className="song-words">{words}</p>
+      ) : song.photo ? (
+        <Photo photo={song.photo} className="page-photo" />
       ) : (
-        <ul className="song-list">
-          {songs.map((song) => {
-            const title = songTitle(song);
-            const current = music.current?.id === song.id && (music.state === 'playing' || music.state === 'waiting');
-            return (
-              <li key={song.id} className={`song-card${current ? ' is-current' : ''}`}>
-                <div className="song-head">
-                  {song.photo ? (
-                    <Photo photo={song.photo} className="song-art" />
-                  ) : (
-                    <div className="song-art song-art-empty" aria-hidden>
-                      <Music size={46} strokeWidth={2.25} />
-                    </div>
-                  )}
-                  <div className="song-text">
-                    <h2 className="song-title">{title}</h2>
-                    {song.artist.trim() ? <p className="song-artist">{song.artist}</p> : null}
-                  </div>
-                </div>
-                {song.note.trim() ? <p className="song-note">{song.note}</p> : null}
-                {song.audio ? (
-                  <SongButton song={{ ...song, audio: song.audio }} />
-                ) : (
-                  <p className="song-missing">The music for this song hasn’t been added yet.</p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="page-photo page-drawing" aria-hidden>
+          <Music size={96} strokeWidth={1.8} />
+        </div>
       )}
-    </Screen>
+      <div className="told" aria-live="polite">
+        <Title>{songTitle(song)}</Title>
+        {song.note.trim() && !singing ? <p>{song.note}</p> : null}
+      </div>
+      <PeopleRow ids={song.people} />
+      {song.audio ? (
+        <button
+          type="button"
+          className="play-song"
+          onClick={() => {
+            if (on) music.pause();
+            else {
+              music.play(song.id);
+              // From here on the page follows the music, from one song to the next.
+              if (route.id) navigate('/music', { replace: true });
+            }
+          }}
+        >
+          {on ? <Pause size={40} strokeWidth={2.4} aria-hidden /> : <Play size={40} strokeWidth={2.4} aria-hidden />}
+          <span>{on ? 'Stop the music' : 'Play'}</span>
+        </button>
+      ) : (
+        <p className="aside">The music for this song hasn't been added yet.</p>
+      )}
+      {isCurrent && music.state === 'failed' ? (
+        <p className="aside" role="alert">
+          This music couldn't be played. A helper can check it in Helper setup.
+        </p>
+      ) : null}
+      <Foot>
+        {!isCurrent && active ? (
+          <Big look="line" icon={Square} onClick={music.pause}>
+            Stop the other music
+          </Big>
+        ) : null}
+        {words ? (
+          <Big look="line" icon={singing ? undefined : Mic} className="snug" onClick={() => setSinging(!singing)}>
+            {singing ? 'Hide the words' : 'Sing along'}
+          </Big>
+        ) : null}
+        {music.moods.length ? (
+          <div className="moods">
+            <p id="moods">Or play me something…</p>
+            <div className="pair" role="group" aria-labelledby="moods">
+              {music.moods.map((m) => (
+                <Big
+                  key={m}
+                  look="line"
+                  aria-pressed={music.mood === m && active}
+                  onClick={() => {
+                    music.playMood(m);
+                    if (route.id) navigate('/music', { replace: true });
+                  }}
+                >
+                  {MOOD_WORDS[m]}
+                </Big>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </Foot>
+    </Page>
   );
 }

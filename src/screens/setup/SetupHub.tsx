@@ -1,10 +1,24 @@
 import { useState, type CSSProperties } from 'react';
-import { ChartLine, ChevronRight, Clock, Eye, House, IdCard, Image, Mic, Music, Settings2, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { ChartLine, ChevronRight, Clock, Eye, House, IdCard, Image, Lightbulb, Mic, Music, Settings2, ShieldCheck, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { Notice } from '../../components/ui';
+import { Card, Notice } from '../../components/ui';
+import { ideasFor } from '../../lib/ideas';
+import { CHAT_IN_BUILD } from '../../lib/assistant';
+import { remindersAvailable } from '../../lib/reminders';
 import { useStore } from '../../lib/store';
 import { DEFAULT_HELP_MESSAGE, isPreviewEmpty } from '../../lib/preview';
-import { LockedPreviewModal, SetupPage } from './common';
+import { CallPermission } from './CallPermission';
+import { LockedPreviewModal, SectionTitle, SetupPage } from './common';
+
+interface Item {
+  path: string;
+  Icon: LucideIcon;
+  colour: string;
+  /** For a pale colour, which white wouldn't show up on. */
+  ink?: string;
+  label: string;
+  hint: string;
+}
 
 export function SetupHub() {
   const { data, preview } = useStore();
@@ -13,52 +27,40 @@ export function SetupHub() {
   const shownCount = countShown(preview);
   const name = data.profile.preferredName.trim();
 
+  const ideas = ideasFor(data, new Date(), data.setup.mode === 'real' && remindersAvailable());
+
   const last = data.setup.lastBackupAt;
   const MONTH = 30 * 24 * 60 * 60 * 1000;
   const stale = data.setup.mode === 'real' && (last === null || Date.now() - last > MONTH);
 
-  const items = [
+  const their = [
     { path: '/setup/you', Icon: UserRound, colour: '#7A4BA8', label: 'About you', hint: 'Name, photo, introduction, voice message' },
     { path: '/setup/home', Icon: House, colour: '#2F6DB5', label: 'Home', hint: 'Home photo, address, familiar places' },
-    { path: '/setup/family', Icon: Users, colour: '#C2571A', label: 'Family', hint: familyHint(data.contacts) },
+    { path: '/setup/family', Icon: Users, colour: '#B84F16', label: 'Family', hint: familyHint(data.contacts) },
     {
       path: '/setup/routine',
       Icon: Clock,
       colour: '#2C7A4B',
-      label: 'Routine',
+      label: 'My day',
       hint: 'The plan for each day, a note for today, step-by-step routines',
     },
     {
       path: '/setup/memories',
       Icon: Image,
-      colour: '#8A5A00',
+      colour: '#7A5000',
       label: 'Memories',
       hint: `${data.memories.length} ${data.memories.length === 1 ? 'photo' : 'photos'}`,
     },
     {
       path: '/setup/music',
       Icon: Music,
-      colour: '#B83A6E',
+      colour: '#A8305F',
       label: 'Music',
       hint: `${data.songs.length} favourite ${data.songs.length === 1 ? 'song' : 'songs'}`,
     },
+  ];
+  const help = [
     { path: '/setup/card', Icon: IdCard, colour: '#1F3B63', label: 'Help card', hint: 'What to show someone nearby' },
-    {
-      path: '/setup/insights',
-      Icon: ChartLine,
-      colour: '#FFD45C',
-      ink: '#3B2A00',
-      highlight: true,
-      label: 'What helps',
-      hint: `What settles ${name || 'them'}, from "I feel better now"`,
-    },
-    {
-      path: '/setup/chat',
-      Icon: Mic,
-      colour: '#4A55B8',
-      label: 'Have a chat',
-      hint: data.assistant.enabled ? 'On · a voice companion using Claude' : 'Off · a voice companion using Claude',
-    },
     {
       path: '/setup/privacy',
       Icon: ShieldCheck,
@@ -66,7 +68,36 @@ export function SetupHub() {
       label: 'Before unlock',
       hint: isPreviewEmpty(preview) ? 'Nothing is shown before unlock' : `${shownCount} ${shownCount === 1 ? 'item is' : 'items are'} shown before unlock`,
     },
-    { path: '/setup/settings', Icon: Settings2, colour: '#6B6D76', label: 'Settings and reset', hint: 'Text size, Read aloud, lock, backup, reset' },
+  ];
+  const doing = [
+    {
+      path: '/setup/insights',
+      Icon: ChartLine,
+      colour: '#FFD45C',
+      ink: '#3B2A00',
+      label: 'What helps',
+      hint: `What settles ${name || 'them'}, from "I feel better now"`,
+    },
+    ...(CHAT_IN_BUILD
+      ? [
+          {
+            path: '/setup/chat',
+            Icon: Mic,
+            colour: '#4A55B8',
+            label: 'Have a chat',
+            hint: data.assistant.enabled ? 'On · a voice companion using Claude' : 'Off · a voice companion using Claude',
+          },
+        ]
+      : []),
+  ];
+  const phone = [
+    { path: '/setup/settings', Icon: Settings2, colour: '#6B6D76', label: 'Settings and reset', hint: 'Text size, reading aloud, lock, backup, reset' },
+  ];
+  const groups: Array<{ title: string; items: Item[] }> = [
+    { title: `${name ? `${name}'s` : 'Their'} pages`, items: their },
+    { title: 'Getting help', items: help },
+    { title: 'How things are going', items: doing },
+    { title: 'This phone', items: phone },
   ];
 
   return (
@@ -86,23 +117,43 @@ export function SetupHub() {
           </button>
         </Notice>
       ) : null}
-      <nav className="stack stack-sm" aria-label="Setup sections">
-        {items.map(({ path, Icon, colour, ink, highlight, label, hint }) => (
-          <button
-            key={path}
-            type="button"
-            className={`list-button setup-item${highlight ? ' is-highlight' : ''}`}
-            onClick={() => navigate(path)}
-          >
-            <span className="setup-item-icon" style={{ '--item': colour, color: ink } as CSSProperties} aria-hidden>
-              <Icon size={24} strokeWidth={2.5} />
-            </span>
-            <span className="list-button-text">
-              <span>{label}</span>
-              <span className="list-button-sub">{hint}</span>
-            </span>
-            <ChevronRight size={24} strokeWidth={2.5} aria-hidden />
-          </button>
+      {data.setup.mode === 'real' && data.contacts.some((c) => c.phone.trim()) ? <CallPermission /> : null}
+      {ideas.length ? (
+        <Card>
+          <h2 className="card-title">
+            <Lightbulb size={24} strokeWidth={2.5} aria-hidden /> Ideas for what to add
+          </h2>
+          <ul className="ideas">
+            {ideas.map((i) => (
+              <li key={i.text}>
+                <button type="button" className="idea" onClick={() => navigate(i.path)}>
+                  <span>{i.text}</span>
+                  <ChevronRight size={22} strokeWidth={2.5} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+      <nav className="setup-body" aria-label="Setup sections">
+        {groups.map((g) => (
+          <section key={g.title} className="setup-group">
+            <SectionTitle>{g.title}</SectionTitle>
+            <div className="setup-group-items">
+              {g.items.map(({ path, Icon, colour, ink, label, hint }) => (
+                <button key={path} type="button" className="setup-item" onClick={() => navigate(path)}>
+                  <span className="setup-item-icon" style={{ '--item': colour, color: ink } as CSSProperties} aria-hidden>
+                    <Icon size={24} strokeWidth={2.5} />
+                  </span>
+                  <span className="list-button-text">
+                    <span className="edit-fold-title">{label}</span>
+                    <span className="list-button-sub">{hint}</span>
+                  </span>
+                  <ChevronRight size={24} strokeWidth={2.5} aria-hidden />
+                </button>
+              ))}
+            </div>
+          </section>
         ))}
       </nav>
       <button type="button" className="btn btn-lg btn-block btn-preview" onClick={() => setPreviewing(true)}>

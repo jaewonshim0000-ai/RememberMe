@@ -24,14 +24,14 @@ If the PIN doesn't come, RememberMe never locks them out. After a few wrong trie
 - **Home** — a photo of home and a few words to recognise it by.
 - **Family** — the people they trust, with photos and a Call button.
 - **You** — who they are, in their own words and voice.
-- **Routine** — what's happening today.
+- **My day** — what's happening today.
 
 Each one shows only what the person and their Helper chose to share before unlock. Nothing else.
 
 Two more tools are always there:
 
-- **"I need…"** — big picture buttons like *I'm cold*, *I'm thirsty*, *I'm in pain* and *Please help me*. They fill the screen and can speak aloud, so they can tell someone nearby what they need.
-- **Help card** — a full-screen card to show a stranger, with a short message and a button to call their trusted person.
+- **"I need…"** — big picture buttons like *I'm cold*, *I'm thirsty*, *I'm in pain* and *Please help me*. They fill the screen and can speak aloud, so they can tell someone nearby what they need. A Helper can add their own, shown after unlock.
+- **Show someone a message** — a full-screen card to show a stranger, with a short message and a button to call their trusted person.
 
 ### From the phone's own lock screen (Android)
 
@@ -42,20 +42,22 @@ On Android, help doesn't wait for the app to be opened:
 
 ### Every day
 
-Once unlocked, RememberMe becomes a daily companion:
+Once unlocked, RememberMe becomes a daily companion. Every page is one calm screenful in its own colour, with its main buttons at the bottom, and **Today**, **Enjoy** and **Help** stay at the foot of every page. Anything that doesn't fit is behind **More** at the top.
 
-- **Today** — the day's plan, with guided, step-by-step routines.
+- **Today** — what day it is, the time, and the one thing that comes next, with **Get ready** when there are steps to follow first. At night it says calmly that it's time to rest.
+- **My day** — the whole plan, ticked off as it goes, with guided, step-by-step routines and tomorrow's plan. In the Android and iPhone apps, a Helper can turn on reminders when something in the plan starts.
 - **Family** — photos, names, voice messages and one-tap calls. Each person has a page with a few facts about them, their birthday, photos of them, and when they're next in the plan.
-- **Memories** — favourite photos and the stories behind them. Browse by who is in them, mark the ones they love, and record their own stories about each photo. Today shows a different photo each day.
-- **Music** — their favourite songs, ready to play.
-- **Things to do** — besides Photo match, old sayings to finish together and a slow breathing circle for anxious moments.
-- **Photo match** — a relaxed pairs game using their own family photos. No timer, no score and no way to lose.
-- **Read aloud** — Home, You, routines, memories and the help screens can be spoken in a clear voice.
-- **Have a chat** *(optional)* — a friendly voice companion powered by Claude. Tap to talk, and the reply appears in large text and is spoken. If they mention pain, a fall or feeling unsafe, a button to call their trusted person appears straight away.
+- **Memories** — favourite photos and the stories behind them. Browse by who is in them, mark the ones they love, and record their own stories about each photo. **Sit and watch them** shows them one after another, slowly. Enjoy shows a different photo each day.
+- **Music** — favourite songs with the memories they bring back. Ask for something calm or something cheerful, or sing along with the words in large letters.
+- **Home** — the front door, the address and landmarks, plus "Where is my…?" to find everyday things on a photo of the room, and step-by-step help to use them.
+- **You** — who they are, messages from family, and their life story in chapters they can add to in their own voice.
+- **Play** — Photo match, a relaxed pairs game using their own family photos with no timer, no score and no way to lose; old sayings to finish together; and a slow breathing circle for anxious moments.
+- **Read it to me** — Home, You, routines, memories and the help screens can be spoken in a clear voice.
+- **Chat** *(optional)* — a friendly voice companion powered by Claude. Tap to talk, and the reply appears in large text and is spoken. If they mention pain, a fall or feeling unsafe, a button to call their trusted person appears straight away.
 
 ### "I feel better now"
 
-On Today and on the help screens there's an **I feel better now** button. Each tap quietly records which tools they'd used in the half hour before — a family photo, a song, a chat, or nothing at all. Over weeks, the Helper can see what actually calms and orients the person they care for, shown as simple charts. It shows patterns, not diagnoses.
+On Enjoy there's an **I feel better now** button. Each tap quietly records which tools they'd used in the half hour before — a family photo, a song, a chat, or nothing at all. Over weeks, the Helper can see what actually calms and orients the person they care for, shown as simple charts. It shows patterns, not diagnoses.
 
 ## For Helpers
 
@@ -77,19 +79,19 @@ On Today and on the help screens there's an **I feel better now** button. Each t
 - RememberMe makes **no medical claims**. It doesn't diagnose or treat anything.
 - **Have a chat is company, not care.** Claude can make mistakes, isn't a doctor, and can't call anyone by itself.
 - **The phone's own lock is the real protection.** RememberMe's PIN keeps out casual snooping, not a determined attacker.
-- **Android doesn't let apps replace its lock screen**, so RememberMe works alongside it instead.
+- **Android doesn't let apps replace its lock screen**, so RememberMe works alongside it instead. iPhones don't let apps add help there at all, so on an iPhone, help starts from RememberMe itself.
 - It still needs **testing with people living with memory difficulties and their care partners** before any wide rollout.
 
 ## Try it
 
-- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Look around with a sample family* (sample PIN `2580`).
+- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Look around first* for the sample family (PIN `2580`).
 - **On a phone:** open it in the phone's browser over your home Wi-Fi, or install the Android app.
 
-Full instructions for running, testing, building the Android app and setting up Have a chat are in **[docs/DEVELOPING.md](docs/DEVELOPING.md)**.
+Full instructions for running, testing, building the phone apps and setting up Have a chat are in **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. Publishing them is in **[docs/PUBLISHING.md](docs/PUBLISHING.md)**.
 
 ## Built with
 
-React and TypeScript, packaged for Android with Capacitor and native Java for lock-screen help. Data lives in the phone's own storage (IndexedDB), and PINs and backups are protected with the Web Crypto API. Have a chat runs through a small Node server that holds the Claude API key, so the key never ships in the app.
+React and TypeScript, packaged for Android and iPhone with Capacitor, with native Java for Android's lock-screen help. Data lives in the phone's own storage, and PINs and backups are protected with the Web Crypto API. Have a chat runs through a small Node server that holds the Claude API key, so the key never ships in the app.
 
 ## Sample content
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ChevronRight, Lock, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Lock, Move, Plus, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
-import { ListField, PhotoField, TextArea, TextField } from '../../components/fields';
+import { Field, ListField, PhotoField, TextArea, TextField } from '../../components/fields';
 import { ConfirmDialog } from '../../components/Modal';
 import { ShowBeforeUnlock } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
@@ -9,9 +9,9 @@ import { newId } from '../../lib/defaults';
 import { useStore } from '../../lib/store';
 import type { Approvals, FamiliarSpace, Hotspot, Place } from '../../lib/types';
 import { HotspotPhoto } from '../companion/HomeViews';
-import { SectionTitle, SetupPage, useDraft } from './common';
+import { EditFold, SectionTitle, SetupPage, useDraft } from './common';
 
-type HomeFields = Pick<Place, 'label' | 'photo' | 'cue' | 'address' | 'landmarks'>;
+type HomeFields = Pick<Place, 'label' | 'photo' | 'cue' | 'address' | 'landmarks' | 'facts'>;
 
 interface Draft {
   home: HomeFields;
@@ -39,6 +39,7 @@ export function SetupHome() {
       cue: data.home.cue,
       address: data.home.address,
       landmarks: data.home.landmarks,
+      facts: data.home.facts ?? [],
     },
     homePhoto: data.approvals.homePhoto,
     homeCue: data.approvals.homeCue,
@@ -52,7 +53,7 @@ export function SetupHome() {
       dirty={dirty}
       previewSource={{ ...data, home: { ...data.home, ...h }, approvals: mergeHomeApprovals(data.approvals, draft) }}
       onSave={async () => {
-        const home = { ...h, landmarks: h.landmarks.map((l) => l.trim()).filter(Boolean) };
+        const home = { ...h, landmarks: h.landmarks.map((l) => l.trim()).filter(Boolean), facts: (h.facts ?? []).map((f) => f.trim()).filter(Boolean) };
         const approvals = mergeHomeApprovals(data.approvals, { ...draft, home });
         // Spaces are edited on their own page, so keep the saved ones.
         await save({ home: { ...data.home, ...home }, approvals });
@@ -109,6 +110,14 @@ export function SetupHome() {
           placeholder="For example: The red post box on the corner"
           onChange={(landmarks) => setHome({ landmarks })}
         />
+        <ListField
+          label="About living here"
+          itemLabel="Home fact"
+          addLabel="Add a fact"
+          items={h.facts ?? []}
+          placeholder="For example: I've lived here since 1968."
+          onChange={(facts) => setHome({ facts })}
+        />
       </Card>
 
       <SectionTitle>Where things are</SectionTitle>
@@ -148,10 +157,18 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
   const isNew = !data.home.spaces.some((s) => s.id === draft.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const selected = draft.hotspots.find((x) => x.id === selectedId) ?? null;
+  /** The highlight waiting for a tap on the photo, to say where it goes. Opening another one calls it off. */
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const moving = movingId === selectedId ? draft.hotspots.find((x) => x.id === movingId) : undefined;
 
   const updateHotspot = (id: string, patch: Partial<Hotspot>) =>
     setDraft((d) => ({ ...d, hotspots: d.hotspots.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+
+  const tapPhoto = (x: number, y: number) => {
+    if (!moving) return addAt(x, y);
+    updateHotspot(moving.id, { x, y });
+    setMovingId(null);
+  };
 
   const addAt = (x: number, y: number) => {
     const spot: Hotspot = { id: newId('hs'), x, y, label: '', detail: '' };
@@ -192,27 +209,32 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
       <Card>
         {draft.photo ? (
           <>
-            <p className="field-hint">Tap the photo to add a highlight where something usually is.</p>
-            <HotspotPhoto space={draft} selectedId={selectedId} onSelect={setSelectedId} onPhotoClick={addAt} />
-            <Button
-              size="md"
-              icon={Plus}
-              onClick={() => addAt(50, 50)}
-            >
-              Add a highlight in the middle
+            <p className="field-hint" role="status">
+              {moving
+                ? `Now tap the photo where ${moving.label.trim() ? `“${moving.label.trim()}”` : 'it'} is.`
+                : 'Tap the photo where something usually is. Tap a number to change it.'}
+            </p>
+            <HotspotPhoto space={draft} selectedId={selectedId} onSelect={setSelectedId} onPhotoClick={tapPhoto} placing={!!moving} />
+            <Button size="md" icon={Plus} onClick={() => addAt(50, 50)}>
+              Add a highlight
             </Button>
           </>
         ) : (
           <Notice>Add a photo first, then tap it to add highlights.</Notice>
         )}
         {draft.hotspots.map((x, i) => (
-          <div key={x.id} className={`hotspot-editor${x.id === selectedId ? ' is-selected' : ''}`}>
-            <p className="hotspot-editor-title">
-              <span className="hotspot-num" aria-hidden>
+          <EditFold
+            key={x.id}
+            open={x.id === selectedId}
+            onToggle={(open) => setSelectedId((id) => (open ? x.id : id === x.id ? null : id))}
+            lead={
+              <span className={`hotspot-num${x.id === selectedId ? ' is-selected' : ''}`} aria-hidden>
                 {i + 1}
               </span>
-              Highlight {i + 1}
-            </p>
+            }
+            title={x.label.trim() || 'Something new'}
+            sub={x.detail}
+          >
             <TextField label="What it is" value={x.label} placeholder="For example: Blue mug" onChange={(v) => updateHotspot(x.id, { label: v })} maxLength={60} />
             <TextField
               label="Where it usually is"
@@ -221,9 +243,35 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
               onChange={(v) => updateHotspot(x.id, { detail: v })}
               maxLength={160}
             />
-            <div className="button-row">
-              <Button size="md" block={false} onClick={() => setSelectedId(x.id)} aria-pressed={x.id === selectedId}>
-                Show on photo
+            {data.routines.length ? (
+              <Field id={`how-${x.id}`} label="How to use it (optional)" hint="Links to a step-by-step routine.">
+                <select
+                  id={`how-${x.id}`}
+                  className="input"
+                  aria-describedby={`how-${x.id}-hint`}
+                  value={data.routines.some((r) => r.id === x.routineId) ? x.routineId : ''}
+                  onChange={(e) => updateHotspot(x.id, { routineId: e.target.value || undefined })}
+                >
+                  <option value="">None</option>
+                  {data.routines.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title || 'Untitled routine'}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            <div className="move-tools">
+              <Button
+                size="md"
+                block={false}
+                icon={Move}
+                onClick={() => {
+                  setMovingId(moving ? null : x.id);
+                  if (!moving) document.querySelector('.hotspot-wrap')?.scrollIntoView?.({ block: 'center' });
+                }}
+              >
+                {moving?.id === x.id ? 'Leave it where it is' : 'Move it on the photo'}
               </Button>
               <Button
                 size="md"
@@ -235,9 +283,8 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
                 Remove
               </Button>
             </div>
-          </div>
+          </EditFold>
         ))}
-        {selected ? <p className="field-hint">Highlight {draft.hotspots.indexOf(selected) + 1} is selected on the photo.</p> : null}
       </Card>
 
       {!isNew ? (

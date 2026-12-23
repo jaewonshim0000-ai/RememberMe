@@ -287,7 +287,7 @@ export function SetupContact({ contactId }: { contactId: string }) {
           disabled={!c.voice}
           onChange={(v) => setLock({ voice: v })}
           label="Show voice message before unlock"
-          note={!c.voice ? 'Record a message first.' : 'Plays from Family and You on the locked screen, only when tapped.'}
+          note={!c.voice ? 'Record a message first.' : 'Plays from Family on the locked screen, only when tapped.'}
         />
         <Notice icon={Lock}>
           {data.prefs.callMode === 'demo'

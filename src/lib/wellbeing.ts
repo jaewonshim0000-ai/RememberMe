@@ -1,4 +1,5 @@
 import type { Route } from './router';
+import { partOfDay } from './schedule';
 import type { FeelBetter, ToolId, ToolUse, Wellbeing } from './types';
 
 /**
@@ -25,14 +26,14 @@ export const TOOL_LABELS: Record<ToolId, string> = {
   family: 'Family',
   voice: 'Family voice message',
   call: 'Calling someone',
-  you: 'About me',
-  routine: 'Routine',
+  you: 'You',
+  routine: 'My day',
   memories: 'Memories',
   music: 'Music',
   needs: 'I need…',
-  card: 'Help card',
+  card: 'Message to show someone',
   game: 'Photo match',
-  sayings: 'Finish the saying',
+  sayings: 'Old sayings',
   breathe: 'Breathe with me',
   chat: 'Have a chat',
 };
@@ -54,13 +55,16 @@ export function toolForRoute(route: Pick<Route, 'name' | 'tile'>): ToolId | null
     case 'contact':
       return 'family';
     case 'you':
+    case 'story':
       return 'you';
     case 'routine':
     case 'routine-play':
       return 'routine';
     case 'memories':
+    case 'show':
       return 'memories';
     case 'music':
+    case 'song':
       return 'music';
     case 'needs':
       return 'needs';
@@ -132,6 +136,44 @@ export function helpedMost(w: Wellbeing, now: number, days = 30): { total: numbe
   const list = Array.from(counts, ([key, count]) => ({ key, count }));
   list.sort((a, b) => b.count - a.count || helpLabel(a.key).localeCompare(helpLabel(b.key)));
   return { total: wins.length, counts: list };
+}
+
+/** Where each tool opens. The board and the card are for telling someone, so they're never suggested. */
+const TOOL_PATHS: Partial<Record<ToolId, string>> = {
+  home: '/home',
+  family: '/family',
+  // Every family message is on You's "More" page.
+  voice: '/you?more=1',
+  call: '/family',
+  you: '/you',
+  routine: '/routine',
+  memories: '/memories',
+  music: '/music',
+  game: '/game',
+  sayings: '/sayings',
+  breathe: '/breathe',
+  chat: '/chat',
+};
+/** Fewer times than this could be chance. */
+const ENOUGH_TIMES = 3;
+
+/** What has helped them most in the last 30 days, to offer again, or null if it's too soon to say. */
+export function helpedBefore(w: Wellbeing, now: number, chat: boolean): { tool: ToolId; path: string } | null {
+  for (const { key, count } of helpedMost(w, now, 30).counts) {
+    if (count < ENOUGH_TIMES) return null;
+    if (key === ON_THEIR_OWN || (key === 'chat' && !chat)) continue;
+    const path = TOOL_PATHS[key];
+    if (path) return { tool: key, path };
+  }
+  return null;
+}
+
+export const DAY_PARTS = ['morning', 'afternoon', 'evening', 'night'] as const;
+
+/** How many "I feel better now" taps fell in each part of the day, in the last `days` days. */
+export function byPartOfDay(w: Wellbeing, now: number, days = 30): Array<{ part: (typeof DAY_PARTS)[number]; count: number }> {
+  const parts = w.wins.filter((x) => x.at > now - days * DAY && x.at <= now).map((x) => partOfDay(new Date(x.at)));
+  return DAY_PARTS.map((part) => ({ part, count: parts.filter((p) => p === part).length }));
 }
 
 export interface WeekBucket {

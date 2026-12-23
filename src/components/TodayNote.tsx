@@ -1,19 +1,17 @@
-import { StickyNote } from 'lucide-react';
 import type { TodayNote } from '../lib/types';
 import { useNow } from '../lib/useNow';
-import { ReadAloudButton } from './Sound';
 
-/** Today's note ("You're at the dentist…"). Shows nothing once the note has ended. */
-export function TodayNoteCard({ note }: { note: TodayNote | null }) {
+/** The words of today's note ("You're at the dentist…"), or null once it has ended. */
+export function useTodayNote(note: TodayNote | null): string | null {
   const now = useNow();
-  if (!note || !note.text.trim() || now.getTime() >= note.until) return null;
-  return (
-    <section className="today-note" aria-label="A note for today">
-      <p className="today-note-kicker">
-        <StickyNote size={22} strokeWidth={2.5} aria-hidden /> A note for today
-      </p>
-      <p className="today-note-text">{note.text}</p>
-      <ReadAloudButton text={note.text} block={false} className="btn-pill today-note-read" />
-    </section>
-  );
+  return note && note.text.trim() && now.getTime() < note.until ? note.text : null;
+}
+
+export function TodayNoteStrip({ note }: { note: TodayNote | null }) {
+  const text = useTodayNote(note);
+  return text ? (
+    <p className="strip" role="note" aria-label="A note for today">
+      {text}
+    </p>
+  ) : null;
 }

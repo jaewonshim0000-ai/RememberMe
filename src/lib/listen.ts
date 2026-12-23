@@ -1,5 +1,5 @@
 import { SpeechRecognition as NativeSpeech } from '@capacitor-community/speech-recognition';
-import { isNative } from './native';
+import { isIos, isNative } from './native';
 
 /**
  * Voice input for Have a chat. Browsers use the Web Speech API; the Android
@@ -66,6 +66,8 @@ function webRecognition(): WebRecognitionCtor | null {
 const LANGUAGE = 'en-GB';
 
 export async function getVoiceInput(): Promise<VoiceInput | null> {
+  // Not in the iPhone app, which leaves Have a chat out of its store build (see capacitor.config.ts).
+  if (isIos()) return null;
   if (isNative()) {
     try {
       return (await NativeSpeech.available()).available ? { listen: listenNative } : null;

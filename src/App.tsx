@@ -1,11 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { MusicCornerScope, MusicProvider } from './app/music';
+import { MusicProvider } from './app/music';
 import { NavProvider, useNav } from './app/nav';
 import { RestoreDialog } from './components/RestoreDialog';
 import { SampleBanner } from './components/SampleBanner';
-import { Button, Heading, Screen, TopBar } from './components/ui';
-import { TileGrid } from './components/TileGrid';
+import { Page, Title } from './components/Page';
+import { supportTiles, Tiles } from './components/Tiles';
+import { Button } from './components/ui';
+import { trustedContact } from './lib/assistant';
+import { CHAT_IN_BUILD, chatOn } from './lib/assistant';
 import { lockHelpAvailable, requestUnlock, setLockHelp } from './lib/lockHelp';
+import { reminderRules, remindersAvailable, setReminders, type ReminderRule } from './lib/reminders';
 import { isLockedSafe } from './lib/router';
 import { StoreProvider, useStore } from './lib/store';
 import type { Backend } from './lib/db';
@@ -13,14 +17,17 @@ import type { DemoMediaLoader } from './lib/repo';
 import { LockScreen } from './screens/LockScreen';
 import { HelpActions, LockedExperience, type LockedScreenId } from './screens/locked/LockedViews';
 import { Today } from './screens/companion/Today';
-import { HomeFull, Places } from './screens/companion/HomeViews';
-import { ContactDetail, DemoCall, FamilyFull, sortContacts } from './screens/companion/FamilyViews';
+import { HomeFull, WhereIsMy } from './screens/companion/HomeViews';
+import { CallAction, ContactDetail, DemoCall, FamilyFull, sortContacts } from './screens/companion/FamilyViews';
 import { YouFull } from './screens/companion/YouView';
-import { RoutineFull, RoutinePlayer } from './screens/companion/RoutineViews';
+import { MyDay, RoutinePlayer } from './screens/companion/RoutineViews';
 import { MemoriesView } from './screens/companion/MemoriesView';
+import { PhotoShow } from './screens/companion/PhotoShow';
+import { LifeStory } from './screens/companion/LifeStory';
 import { MusicView } from './screens/companion/MusicView';
 import { SetupHub } from './screens/setup/SetupHub';
 import { SetupYou } from './screens/setup/SetupYou';
+import { SetupStory } from './screens/setup/SetupStory';
 import { SetupHome, SetupSpace } from './screens/setup/SetupHome';
 import { SetupContact, SetupFamily } from './screens/setup/SetupFamily';
 import { SetupRoutine, SetupRoutineEdit } from './screens/setup/SetupRoutine';
@@ -31,7 +38,7 @@ import { HelperGate } from './screens/setup/HelperGate';
 import { SetupSettings } from './screens/setup/SetupSettings';
 import { SetupWizard } from './screens/start/SetupWizard';
 import { Welcome } from './screens/start/Welcome';
-import { TodayNoteCard } from './components/TodayNote';
+import { useTodayNote } from './components/TodayNote';
 import { NeedsBoard } from './screens/NeedsBoard';
 import { HelpCard } from './screens/HelpCard';
 import { SetupCard } from './screens/setup/SetupCard';
@@ -39,9 +46,9 @@ import { SetupInsights } from './screens/setup/SetupInsights';
 import { SetupChat } from './screens/setup/SetupChat';
 import { GameView } from './screens/companion/GameView';
 import { ChatView } from './screens/companion/ChatView';
-import { BreatheView, PlayView, SayingsView } from './screens/companion/PlayViews';
+import { Better, BreatheView, Enjoy, PlayView, SayingsView } from './screens/companion/PlayViews';
 import { noteUse } from './lib/activity';
-import { toolForRoute } from './lib/wellbeing';
+import { helpedBefore, toolForRoute, TOOL_LABELS } from './lib/wellbeing';
 
 export function App({ backend, loader }: { backend?: Backend; loader?: DemoMediaLoader }) {
   return (
@@ -70,6 +77,21 @@ function useLockHelpSync() {
   }, [ready, want, save, snapshot]);
 }
 
+/** Gives the phone the plan's times whenever they change. */
+function useReminderSync() {
+  const { ready, data, save } = useStore();
+  const { prefs, schedule, routines } = data;
+  const on = data.setup.mode === 'real' && !!prefs.reminders;
+  const rules = ready && remindersAvailable() ? JSON.stringify(on ? reminderRules(schedule, routines, new Date(), !!prefs.reminderWords) : []) : null;
+  useEffect(() => {
+    if (rules === null) return;
+    void setReminders(on, JSON.parse(rules) as ReminderRule[]).then((showing) => {
+      // Notifications were refused: show the switch as off, so Settings can explain.
+      if (on && !showing) save((d) => ({ prefs: { ...d.prefs, reminders: false } })).catch(() => undefined);
+    });
+  }, [rules, on, save]);
+}
+
 /** Notes each tool the person opens, for "What helps". */
 function useToolLog() {
   const { ready } = useStore();
@@ -86,6 +108,7 @@ function Shell() {
   const { ready, data } = useStore();
   const { route, session } = useNav();
   useLockHelpSync();
+  useReminderSync();
   useToolLog();
 
   useEffect(() => {
@@ -141,7 +164,7 @@ function LockedLive({ screen }: { screen: LockedScreenId }) {
       flash={flash}
       go={(s) => navigate(s === 'help' ? '/help' : `/help/${s}`)}
       openPath={navigate}
-      // Over the phone's lock screen, "Try PIN again" asks the phone to unlock.
+      // Over the phone's lock screen, "Try my numbers again" asks the phone to unlock.
       onTryPin={overLock ? () => void requestUnlock() : () => navigate('/lock')}
     />
   );
@@ -150,35 +173,39 @@ function LockedLive({ screen }: { screen: LockedScreenId }) {
 function HelpUnlocked() {
   const { navigate } = useNav();
   const { data } = useStore();
+  const name = data.profile.preferredName.trim();
   const familyPhoto = sortContacts(data.contacts).find((c) => c.photo)?.photo ?? null;
+  const helped = helpedBefore(data.wellbeing, Date.now(), chatOn(data));
+  const note = useTodayNote(data.schedule.note);
+  const trusted = trustedContact(data);
   return (
-    <Screen top={<TopBar back={{ label: 'Back to Today', onClick: () => navigate('/today') }} />} label="Get help">
-      <Heading sub="Choose one picture.">Need a hand?</Heading>
-      <TodayNoteCard note={data.schedule.note} />
-      <TileGrid
-        onOpen={(tile) => navigate(`/${tile}?from=help`)}
-        photos={{ home: data.home.photo, family: familyPhoto, you: data.profile.photo }}
+    <Page tint="cream" bar="help" label="Get help" className="help">
+      <Title>Need a hand{name ? `, ${name}` : ''}?</Title>
+      {note ? (
+        <p className="strip" role="note" aria-label="A note for today">
+          {note}
+        </p>
+      ) : helped ? (
+        <p className="help-sub">
+          <button type="button" onClick={() => navigate(`${helped.path}${helped.path.includes('?') ? '&' : '?'}from=help`)}>
+            {TOOL_LABELS[helped.tool]} has helped before
+          </button>
+        </p>
+      ) : (
+        <p className="help-sub">Choose one of these.</p>
+      )}
+      {trusted ? <CallAction contact={trusted} card /> : null}
+      <Tiles
+        label="Home, Family, You and My day"
+        tiles={supportTiles({ home: data.home.photo, family: familyPhoto, you: data.profile.photo })}
+        onOpen={(id) => navigate(`/${id}?from=help`)}
       />
-      <HelpActions
-        onCard={() => navigate('/card?from=help')}
-        onNeeds={() => navigate('/needs?from=help')}
-        name={data.profile.preferredName}
-      />
-    </Screen>
+      <HelpActions onCard={() => navigate('/card?from=help')} onNeeds={() => navigate('/needs?from=help')} />
+    </Page>
   );
 }
 
 function Screens() {
-  const { session } = useNav();
-  // The music button sits at the top right of unlocked screens only.
-  return (
-    <MusicCornerScope show={session.unlocked}>
-      <ScreenSwitch />
-    </MusicCornerScope>
-  );
-}
-
-function ScreenSwitch() {
   const { route, session } = useNav();
   const { data } = useStore();
 
@@ -197,12 +224,14 @@ function ScreenSwitch() {
       return <LockedLive screen={route.tile ?? 'help'} />;
     case 'locked-call':
       return <LockedLive screen="call" />;
-    case 'today':
-      return <Today />;
+    case 'enjoy':
+      return <Enjoy />;
+    case 'better':
+      return <Better />;
     case 'home':
       return <HomeFull />;
     case 'places':
-      return <Places key={route.id ?? 'first'} />;
+      return <WhereIsMy />;
     case 'family':
       return <FamilyFull />;
     case 'contact':
@@ -212,18 +241,23 @@ function ScreenSwitch() {
       return data.prefs.callMode === 'demo' ? <DemoCall /> : <ContactDetail />;
     case 'you':
       return <YouFull />;
+    case 'story':
+      return <LifeStory />;
     case 'needs':
       return <NeedsBoard />;
     case 'card':
       return <HelpCard />;
     case 'routine':
-      return <RoutineFull />;
+      return <MyDay />;
     case 'routine-play':
       return <RoutinePlayer key={route.id} />;
     case 'memories':
-      return <MemoriesView key={route.id ?? 'all'} />;
+      return <MemoriesView />;
+    case 'show':
+      return <PhotoShow />;
     case 'music':
-      return <MusicView />;
+    case 'song':
+      return <MusicView key={route.id} />;
     case 'play':
       return <PlayView />;
     case 'game':
@@ -233,7 +267,7 @@ function ScreenSwitch() {
     case 'breathe':
       return <BreatheView />;
     case 'chat':
-      return <ChatView />;
+      return CHAT_IN_BUILD ? <ChatView /> : <Enjoy />;
     case 'setup':
       return <SetupScreens key={route.path.split('?')[0]} />;
     default:
@@ -282,13 +316,13 @@ function SetupScreens() {
   const id = route.id;
   switch (route.section) {
     case 'you':
-      return <SetupYou />;
+      return id === 'story' ? <SetupStory /> : <SetupYou />;
     case 'card':
       return <SetupCard />;
     case 'insights':
       return <SetupInsights />;
     case 'chat':
-      return <SetupChat />;
+      return CHAT_IN_BUILD ? <SetupChat /> : <SetupHub />;
     case 'home':
       return id ? <SetupSpace spaceId={id} /> : <SetupHome />;
     case 'family':

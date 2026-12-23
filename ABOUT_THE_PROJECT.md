@@ -8,23 +8,23 @@ We wanted to fix that one moment. Our promise for RememberMe: **if you can't unl
 
 RememberMe is a phone-first app that a person living with dementia sets up together with someone they trust (the "Helper").
 
-- **Help before unlock.** If they can't get past RememberMe's lock, four large, clear choices appear: **Home, Family, You, Routine**. Each one shows only what the person and their Helper chose to share. On Android, help is available straight from the phone's lock screen through a notification.
+- **Help before unlock.** If they can't get past RememberMe's lock, four large, clear choices appear: **Home, Family, You, My day**. Each one shows only what the person and their Helper chose to share. On Android, help is available straight from the phone's lock screen through a notification.
 - **"I need…" board.** Big picture buttons ("I'm cold", "I'm thirsty", "I'm in pain", "Please help me") that show full screen and can speak aloud, so they can tell someone nearby what they need.
-- **Help card.** A full-screen card to show a stranger, with a short message and a Call button for their trusted person.
-- **Daily companion.** After unlocking: today's routine with guided steps, family with photos and voice messages, memories, favourite music, and gentle things to do. Plan items can be ticked off, so "Have I had lunch?" has an answer. Memories can be browsed by who is in them, and the person can record their own stories about each photo. **Photo match** is a pairs game with their own photos, with no timer, no score and no way to lose; there are also old sayings to finish and a slow breathing circle.
+- **A message to show someone.** A full-screen card to show a stranger, with a short message and a Call button for their trusted person.
+- **Daily companion.** After unlocking, every page is one calm screenful in its own colour, with Today, Enjoy and Help always at the bottom. Today shows the day, the time and the one thing that comes next. Behind it: the day's plan with guided steps, family with photos and voice messages, memories, favourite music, and gentle things to do. On Android, a reminder can sound when something in the plan starts. Plan items can be ticked off, so "Have I had lunch?" has an answer. Music can be calm or cheerful on request, with words to sing along. Home answers "Where is my…?" and shows how to use things. You holds their life story, in chapters. Memories can be browsed by who is in them, and the person can record their own stories about each photo. **Photo match** is a pairs game with their own photos, with no timer, no score and no way to lose; there are also old sayings to finish and a slow breathing circle.
 - **Have a chat.** An optional voice companion built on Claude. Tap to talk, and the reply appears in large text and is spoken. If they mention pain, a fall or feeling unsafe, a Call button for their trusted person appears.
-- **What helps.** An "I feel better now" button records which tools the person used in the previous 30 minutes. Helper setup charts this over 30 days and 8 weeks, so families can see what actually calms and orients their person.
+- **What helps.** An "I feel better now" button records which tools the person used in the previous 30 minutes. Helper setup charts this over 30 days and 8 weeks, so families can see what actually calms and orients their person, and at what time of day. The help screen then offers what has helped before.
 
 ## How we built it
 
 - **React 18 + TypeScript (strict)** with Vite, as an installable offline PWA with a service worker.
-- **Capacitor** packages the same code as an Android app. We wrote native Java for lock-screen help (a notification that survives reboots), and used plugins for text-to-speech, speech recognition, sharing and file saving.
+- **Capacitor** packages the same code as Android and iPhone apps. We wrote native Java for lock-screen help (a notification that survives reboots), and used plugins for text-to-speech, speech recognition, sharing and file saving.
 - **IndexedDB** stores everything on the phone, including photos and recordings. There are no accounts, no cloud, no analytics and no location tracking.
 - **Privacy by construction.** Locked screens never get the full data. They receive a `LockedPreview` object built by copying only values a Helper explicitly approved, and every "Show before unlock" switch starts off. The router sends any private route back to help while locked.
 - **Security.** PINs are stored only as salted PBKDF2 hashes. Backups are a single file encrypted with AES-GCM, using a key derived from the Helper's password with PBKDF2-SHA256 at 600,000 rounds.
 - **Have a chat** runs through a small Node server that holds the Claude API key, so the key never ships in the app. The server stores and logs no conversation content.
 - **Accessibility first.** We used the Atkinson Hyperlegible font (designed for low vision), large high-contrast targets, visible focus, alt text and transcripts, reduced-motion support, and no surprise audio.
-- **Testing.** About 200 automated tests (Vitest + Testing Library) cover the lock, the privacy filter, backups, the router, the game and the chat server.
+- **Testing.** About 300 automated tests (Vitest + Testing Library) cover the lock, the privacy filter, backups, the router, the game and the chat server.
 
 ## Challenges we ran into
 
@@ -54,7 +54,5 @@ RememberMe is a phone-first app that a person living with dementia sets up toget
 ## What's next for RememberMe
 
 - **Testing with real people** living with memory difficulties and their care partners, and changing the design based on what we learn.
-- **Richer daily routines:** gentle reminders when something is about to start.
-- **Deeper places and music,** and life-story albums built from the stories people record.
-- **More languages,** and an iPhone version.
+- **More languages.**
 - **Optional sync between family members' phones**, so several Helpers can keep things up to date while the data stays private.
