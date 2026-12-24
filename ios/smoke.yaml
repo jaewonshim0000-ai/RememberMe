@@ -51,3 +51,9 @@ appId: com.familiarplace.app
     visible: "Hear Maya's message"
     timeout: 15000
 - takeScreenshot: 06-maya
+- tapOn: "Hear Maya's message"
+- extendedWaitUntil:
+    visible: '.*you.re at home with Biscuit.*'
+    timeout: 15000
+- assertNotVisible: ".*couldn't.*"
+- takeScreenshot: 07-message

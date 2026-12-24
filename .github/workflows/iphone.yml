@@ -58,7 +58,7 @@ jobs:
           xcrun simctl bootstatus "$phone" -b > /dev/null
           for i in $(seq 36); do
             load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-            echo "load $load"; [ "$load" -lt 5 ] && break; sleep 10
+            echo "load $load"; [ "$load" -lt 100 ] && break; sleep 10
           done
 
       - name: Open it and tap through it
