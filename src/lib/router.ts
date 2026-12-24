@@ -33,7 +33,28 @@ export type RouteName =
   | 'start'
   | 'not-found';
 
-export const SETUP_SECTIONS = ['you', 'home', 'family', 'routine', 'memories', 'music', 'card', 'insights', 'chat', 'privacy', 'settings'] as const;
+export const SETUP_SECTIONS = [
+  'note',
+  'insights',
+  'pages',
+  'routine',
+  'plan',
+  'family',
+  'home',
+  'memories',
+  'music',
+  'you',
+  'card',
+  'chat',
+  'settings',
+  'opening',
+  'privacy',
+  'words',
+  'reminders',
+  'backup',
+  'again',
+  'done',
+] as const;
 export type SetupSection = (typeof SETUP_SECTIONS)[number];
 
 export interface Route {

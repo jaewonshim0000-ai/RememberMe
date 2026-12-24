@@ -1,0 +1,771 @@
+/* The helper's own pages, first run and Welcome. They build on the page in person.css; buttons,
+   form fields and dialogs are in styles.css. Sizes are in rem so the text size setting scales
+   everything, as on the person's pages. */
+
+.page-helper {
+  --page: #f4f3f0;
+  --tone: #1f548f;
+  --tone-ink: #183e6b;
+  --edge: #ddd6ca;
+}
+/* Welcome, and the end of setting up. */
+.page-helper.is-warm {
+  --page: #fff8ef;
+}
+
+/* ---------- The page ---------- */
+
+.page-helper .page-body {
+  /* Grows with what's on it, so nothing is squeezed. */
+  height: auto;
+  min-height: 100%;
+}
+.page-helper .page-body::after {
+  flex-basis: 0;
+}
+.page-helper .page-body.page-body {
+  padding-bottom: 4px;
+}
+.page-helper.is-close .page-body {
+  gap: 12px;
+}
+.page-helper.is-overview .page-body,
+.page-helper.is-person .page-body {
+  gap: 14px;
+}
+
+.page-helper h1 {
+  font-size: 2rem;
+  line-height: 1.125;
+  color: #23242b;
+}
+.page-helper h1.is-question {
+  font-size: 1.875rem;
+}
+.page-helper h1.is-big {
+  /* These pages have no button above the title. */
+  margin-top: 12px;
+  font-size: 2.25rem;
+  line-height: 1.14;
+}
+.page-helper h2 {
+  font-size: 1.3125rem;
+  line-height: 1.24;
+  color: #23242b;
+}
+.page-helper h2.is-small {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.page-helper h2.field-label {
+  font-size: 1.1875rem;
+  line-height: 1.25;
+}
+.page-helper h2.is-label {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+.page-helper .section-title {
+  margin-top: 10px;
+}
+
+.h-sub {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  color: #50525c;
+}
+.h-note {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  color: #50525c;
+}
+.is-last {
+  margin-top: auto;
+}
+
+.h-saved,
+.h-auto-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.h-saved {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1f5c38;
+}
+.h-auto-saved {
+  margin-top: auto;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  color: #50525c;
+}
+.h-saved svg,
+.h-auto-saved svg {
+  flex-shrink: 0;
+  color: #1f5c38;
+}
+
+/* ---------- Held at the bottom ---------- */
+
+.helper-bar {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  /* The 22px is room for the phone's own gestures, which the frame may already leave. */
+  padding: 8px 14px max(8px, 22px - env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #ddd6ca;
+  box-shadow: 0 5rem 0 #fff;
+}
+.helper-bar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 67px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: #50525c;
+  font-size: min(1.0625rem, 4.6vw);
+  font-weight: 700;
+  cursor: pointer;
+}
+.helper-bar button[aria-current] {
+  background: #e3effc;
+  color: #183e6b;
+}
+
+.h-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 20px max(10px, 20px - env(safe-area-inset-bottom));
+  /* What's under it fades out instead of being cut off. */
+  box-shadow: 0 -8px 12px var(--page);
+}
+
+/* ---------- Buttons ---------- */
+
+.page-helper .big {
+  min-height: 4rem;
+  font-size: 1.3125rem;
+}
+.page-helper .big-line {
+  min-height: 3.75rem;
+  border-color: #9db4d0;
+  font-size: 1.25rem;
+}
+.h-link,
+.h-change {
+  border: 0;
+  background: none;
+  color: #1f548f;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.h-link {
+  align-self: center;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 1.125rem;
+}
+.h-link.is-grey {
+  color: #50525c;
+}
+.h-link.is-plain {
+  text-decoration: none;
+}
+.h-change {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: 1.125rem;
+}
+:where(.h-row, .h-jobs button, .h-choices button, .h-change, .h-link, .helper-bar button):active {
+  transform: scale(0.98);
+}
+
+/* ---------- Rows ---------- */
+
+.h-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.h-list.is-roomy {
+  gap: 10px;
+}
+
+.h-row,
+.h-thing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  border: 1px solid #ddd6ca;
+  border-radius: 22px;
+  background: #fff;
+  color: #23242b;
+  text-align: left;
+}
+.h-row {
+  min-height: 80px;
+  padding: 8px 12px 8px 14px;
+  cursor: pointer;
+}
+.h-row > svg {
+  flex-shrink: 0;
+  color: #6d6f79;
+}
+.h-thing {
+  min-height: 76px;
+  padding: 8px 14px;
+}
+/* With the largest words, Change goes under them rather than splitting one. */
+.h-thing,
+.h-plan li {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+:is(.h-thing, .h-plan li) > .h-words {
+  flex: 1 1 6.5rem;
+}
+:is(.h-thing, .h-plan li) > :last-child {
+  margin-left: auto;
+}
+
+.h-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1.0625rem;
+  line-height: 1.32;
+  color: #50525c;
+  text-wrap: pretty;
+}
+.h-words b {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  color: #23242b;
+}
+.h-words .is-warn {
+  color: #93400f;
+}
+.h-row .h-words .is-warn {
+  font-weight: 700;
+}
+
+.h-lead {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+  font-size: 1.625rem;
+  font-weight: 700;
+}
+.is-settings .h-lead {
+  width: 52px;
+  height: 52px;
+}
+.h-blue {
+  background: #e3effc;
+  color: #183e6b;
+}
+.h-green {
+  background: #dff2e6;
+  color: #1f5c38;
+}
+.h-orange {
+  background: #ffe8d6;
+  color: #7a3410;
+}
+.h-yellow {
+  background: #fff0c7;
+  color: #5e3d00;
+}
+.h-purple {
+  background: #f0e6fa;
+  color: #4e2f73;
+}
+.h-pink {
+  background: #fce3ee;
+  color: #7a2148;
+}
+.h-indigo {
+  background: #e4e7fb;
+  color: #2b3480;
+}
+
+.h-order {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- Cards ---------- */
+
+.page-helper .card {
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #ddd6ca;
+  border-radius: 22px;
+}
+.page-helper .card .h-sub {
+  line-height: 1.39;
+}
+.page-helper .card.is-todo {
+  gap: 8px;
+  border-color: #e9c39c;
+  background: #fff3e6;
+}
+.is-todo .h-kicker {
+  font-size: 1.125rem;
+  line-height: 1.22;
+  font-weight: 700;
+  color: #93400f;
+}
+.page-helper .is-todo h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+/* Switches one under another, with a line between them. */
+.page-helper .card.is-switches {
+  gap: 12px;
+}
+.is-switches .switch-row + .switch-row {
+  padding-top: 12px;
+  border-top: 1px solid #e6e1d7;
+}
+.page-helper .card.is-switches.is-tight {
+  gap: 3px;
+  padding: 6px 16px;
+}
+.is-tight .switch-row + .switch-row {
+  padding-top: 3px;
+}
+.is-tight .h-lead {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+}
+
+/* A switch under a heading needs no line above it. */
+.page-helper .card.is-plain {
+  gap: 4px;
+}
+.page-helper .h-date {
+  font-size: 1.75rem;
+}
+
+/* ---------- One choice out of a few ---------- */
+
+.h-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.h-choices button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 16px;
+  border: 3px solid #ddd6ca;
+  border-radius: 20px;
+  background: #fff;
+  color: #23242b;
+  text-align: left;
+  cursor: pointer;
+}
+.h-choices button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.h-choices button[aria-checked='true'] {
+  border-color: #1f548f;
+  background: #eef5fd;
+}
+.h-radio {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #6d6f79;
+  border-radius: 50%;
+  background: #fff;
+}
+[aria-checked='true'] > .h-radio {
+  border: 9px solid #1f548f;
+}
+
+/* ---------- Overview ---------- */
+
+.h-hello {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.h-hello .photo {
+  flex-shrink: 0;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+}
+.h-hello .photo-missing {
+  background: #ffe8d6;
+  color: #7a3410;
+}
+.h-hello .photo-initials {
+  font-size: 1.75rem;
+  color: inherit;
+}
+.h-hello > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.page-helper .h-hello h1 {
+  font-size: 1.9375rem;
+}
+.h-hello .h-sub {
+  line-height: 1.22;
+}
+.h-jobs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.h-jobs button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 112px;
+  padding: 14px;
+  border: 1px solid #ddd6ca;
+  border-radius: 20px;
+  background: #fff;
+  color: #23242b;
+  font-size: 1.1875rem;
+  line-height: 1.21;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.h-jobs .h-lead {
+  width: 44px;
+  height: 44px;
+}
+.sample-pill {
+  align-self: center;
+  margin-left: auto;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #fff0c7;
+  color: #4a3000;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* ---------- Their day ---------- */
+
+.h-plan {
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+  border: 1px solid #ddd6ca;
+  border-radius: 22px;
+  background: #fff;
+}
+.h-plan li {
+  display: flex;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 66px;
+  padding: 6px 0;
+}
+.h-plan li + li {
+  border-top: 1px solid #e6e1d7;
+}
+.h-plan .h-time {
+  flex-shrink: 0;
+  width: 3.875rem;
+  font-size: 1.25rem;
+}
+.h-plan .h-what {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  color: #23242b;
+}
+
+/* ---------- What shows without their numbers ---------- */
+
+.h-sees {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  background: #efe6f7;
+}
+.page-helper .h-sees h2 {
+  font-size: 1.125rem;
+  line-height: 1.22;
+  color: #4e2f73;
+}
+.h-sees ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.h-sees li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 1.0625rem;
+  line-height: 1.24;
+  text-align: center;
+}
+.h-sees li b,
+.h-sees li > span {
+  max-width: 100%;
+}
+.h-sees .h-lead {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background: #ddd0ea;
+  color: #4e2f73;
+}
+.h-sees p {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: #4e2f73;
+}
+
+/* ---------- Words and sound ---------- */
+
+.h-size {
+  display: flex;
+  align-items: center;
+  min-height: 130px;
+  padding: 12px 18px;
+  border-radius: 22px;
+  background: #2c7a4b;
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.18;
+}
+.h-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.h-sizes button {
+  min-height: 76px;
+  padding: 4px;
+  border: 3px solid #ddd6ca;
+  border-radius: 18px;
+  background: #fff;
+  color: #23242b;
+  font-size: min(1.1875rem, 4.9vw);
+  line-height: 1.21;
+  font-weight: 700;
+  cursor: pointer;
+}
+.h-sizes button[aria-checked='true'] {
+  border-color: #1f548f;
+  background: #eef5fd;
+}
+
+/* ---------- Helper PIN ---------- */
+
+.page-helper .pin-dots {
+  gap: 16px;
+  padding: 8px 0;
+}
+.page-helper .pin-dot,
+.modal .pin-dot {
+  width: 24px;
+  height: 24px;
+  border: 3px solid #183e6b;
+}
+.page-helper .pin-dot.is-filled,
+.modal .pin-dot.is-filled {
+  background: #183e6b;
+}
+.page-helper .key:not(.key-spacer),
+.modal .key:not(.key-spacer) {
+  border: 1px solid #ddd6ca;
+  border-radius: 20px;
+  font-size: 1.875rem;
+}
+.page-helper .key.key-undo:not(.key-spacer),
+.modal .key.key-undo:not(.key-spacer) {
+  border: 0;
+  font-size: 1.25rem;
+}
+/* The keys take up whatever room there is. */
+.gate .pinpad,
+.gate .keypad {
+  flex: 1;
+}
+.gate .keypad {
+  grid-auto-rows: minmax(4.5rem, 1fr);
+}
+.gate .pinpad {
+  padding-bottom: 16px;
+}
+
+/* ---------- Setting up ---------- */
+
+.h-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.h-steps p {
+  font-size: 1.125rem;
+  line-height: 1.22;
+  font-weight: 700;
+  color: #1f548f;
+}
+.h-steps div {
+  display: flex;
+  gap: 6px;
+}
+.h-steps span {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: #d3dbe5;
+}
+.h-steps .is-done {
+  background: #1f548f;
+}
+.is-person .photo-round {
+  width: 64px;
+  height: 64px;
+}
+.photo-round.photo-missing {
+  background: #ffe8d6;
+  color: #7a3410;
+}
+.photo-round .photo-initials {
+  font-size: 1.625rem;
+  color: inherit;
+}
+.photo-round svg {
+  width: 50%;
+  height: 50%;
+}
+.first-run .photo-round {
+  width: 7rem;
+  height: 7rem;
+}
+.h-foot .h-note {
+  text-align: center;
+}
+
+/* What to do next, at the bottom of a page that says one thing. */
+.h-end {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 4px;
+  text-align: center;
+}
+
+.h-middle {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-block: auto;
+  text-align: center;
+}
+.h-faces {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.h-faces .photo {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+}
+.h-middle .h-sub {
+  font-size: 1.3125rem;
+  line-height: 1.38;
+}
+.welcome .h-faces {
+  gap: 0;
+}
+.welcome .h-faces img {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+}
+.welcome .h-faces img:nth-child(2) {
+  width: 124px;
+  height: 124px;
+}
+.page-helper.welcome h1 {
+  /* Never wider than the page, however large the text. */
+  font-size: min(2.75rem, 13.5cqi);
+}
+.page-helper.welcome .big-fill {
+  min-height: 4.75rem;
+  font-size: 1.5rem;
+}
+.welcome .h-link {
+  min-height: 52px;
+  font-size: 1.1875rem;
+}
+
+/* ---------- Folds ---------- */
+
+.edit-fold > summary {
+  gap: 14px;
+}
+.edit-fold .h-words {
+  font-weight: 400;
+}
+
+.h-more {
+  padding: 4px 16px;
+  border: 1px solid #ddd6ca;
+  border-radius: 22px;
+  background: #fff;
+}
+.h-more > summary {
+  min-height: 52px;
+  font-size: 1.1875rem;
+}
+.h-more > .edit-fold-body {
+  padding: 6px 0 14px;
+}

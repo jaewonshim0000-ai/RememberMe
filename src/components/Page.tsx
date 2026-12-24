@@ -5,9 +5,9 @@ import { useNav } from '../app/nav';
 import { shortBackLabel } from './ui';
 
 /**
- * The person's own screens: one calm page each, tinted in its section's colour,
- * with the main button at the bottom and the same three words under every page.
- * Helper setup uses Screen in ui.tsx instead.
+ * One calm page. The person's own are tinted in their section's colour, with
+ * the main button at the bottom and the same three words under every page. The
+ * helper's build on it too: see HelperPage in screens/setup/common.tsx.
  */
 
 type IconType = ComponentType<LucideProps>;
@@ -27,7 +27,8 @@ export type Tint =
   | 'calling'
   | 'message'
   | 'better'
-  | 'night';
+  | 'night'
+  | 'helper';
 
 export type Section = 'today' | 'enjoy' | 'help';
 
@@ -62,6 +63,7 @@ function MainBar({ current }: { current: Section | null }) {
 export function Page({
   tint,
   bar,
+  below,
   back,
   more,
   corner,
@@ -73,8 +75,10 @@ export function Page({
   tint: Tint;
   /** The part of the bottom bar this page belongs to. Null marks none of them; leave out for no bar. */
   bar?: Section | null;
-  /** "Back to Today" shows as "Today"; the full words stay as the button's name. */
-  back?: { label: string; onClick: () => void };
+  /** Something else held under the page while it scrolls, in place of the bar. */
+  below?: ReactNode;
+  /** "Back to Today" shows as "Today"; the full words stay as the button's name. `words` shows something else. */
+  back?: { label: string; words?: string; onClick: () => void };
   /** Opens the page with everything that doesn't fit on this one. */
   more?: { label: string; onClick: () => void };
   /** Something else for the top right, in place of `more`. */
@@ -93,7 +97,7 @@ export function Page({
               {back ? (
                 <button type="button" className="pill" aria-label={back.label} onClick={back.onClick}>
                   <ArrowLeft size={26} strokeWidth={2.8} aria-hidden />
-                  <span>{shortBackLabel(back.label)}</span>
+                  <span>{back.words ?? shortBackLabel(back.label)}</span>
                 </button>
               ) : null}
               {more ? (
@@ -109,6 +113,7 @@ export function Page({
         </div>
       </main>
       {bar === undefined ? null : <MainBar current={bar} />}
+      {below}
     </div>
   );
 }

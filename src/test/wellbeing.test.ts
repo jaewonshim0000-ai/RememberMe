@@ -11,6 +11,7 @@ import {
   DAY,
   helpedBefore,
   helpedMost,
+  mostTapsCome,
   MINUTE,
   ON_THEIR_OWN,
   prune,
@@ -132,6 +133,24 @@ describe('charts', () => {
     const { buckets } = weekly(s, T, 8, 3);
     expect(buckets.every((b) => b.total > 0)).toBe(true);
     expect(buckets.map((b) => b.byTool.family ?? 0)).not.toEqual(buckets.map((b) => b.byTool.voice ?? 0));
+  });
+});
+
+describe('when most taps come', () => {
+  const taps = (...hours: number[]): Wellbeing => ({
+    ...emptyWellbeing(),
+    wins: hours.map((h, i) => ({ id: `w${i}`, at: new Date(2026, 10, 10, h, 30).getTime(), tools: [] })),
+  });
+
+  it('names the latest hour with more than half after it', () => {
+    expect(mostTapsCome(taps(9, 16, 16, 17, 18), T)).toEqual({ after: 16, part: 'afternoon', count: 4, total: 5 });
+    expect(mostTapsCome(taps(9, 9, 10, 11, 20), T)).toEqual({ after: null, part: 'morning', count: 4, total: 5 });
+  });
+
+  it('says nothing about a few taps, an even spread, or long ago', () => {
+    expect(mostTapsCome(taps(16, 16, 16, 16), T)).toBeNull();
+    expect(mostTapsCome(taps(2, 3, 9, 10, 15, 20), T)).toBeNull();
+    expect(mostTapsCome(taps(16, 16, 16, 16, 16), T + 40 * DAY)).toBeNull();
   });
 });
 

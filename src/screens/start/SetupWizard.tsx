@@ -1,19 +1,32 @@
-import { useState } from 'react';
-import { ArrowRight, Check, Eye } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Eye } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { PhotoField, TextField } from '../../components/fields';
-import { Switch } from '../../components/Switch';
-import { BrandMark, Button, Card, Heading, Notice, Screen, Stack, TopBar } from '../../components/ui';
+import { Big, Page, Title } from '../../components/Page';
+import { Photo } from '../../components/Photo';
+import { Button } from '../../components/ui';
 import { persistStorage } from '../../lib/db';
 import { newId } from '../../lib/defaults';
 import { hashPin } from '../../lib/pin';
+import { helpCardContact } from '../../lib/preview';
 import { HELPER_PIN_LENGTH, PIN_LENGTH } from '../../lib/session';
+import { showing } from '../../lib/shows';
 import { useStore } from '../../lib/store';
-import type { AppData, Approvals, Contact } from '../../lib/types';
-import { LockedPreviewModal } from '../setup/common';
+import type { AppData, Contact } from '../../lib/types';
+import { LockedPreviewModal, useSaver, useWho } from '../setup/common';
+import { ShowSwitches } from '../setup/SetupPrivacy';
+import { PronounField } from '../setup/SetupYou';
 
 type Next = (changes?: Partial<AppData>) => Promise<void>;
+
+/** What each step needs from the wizard. */
+interface StepProps {
+  /** Where they are, what went wrong, and the way back. */
+  frame: Omit<FrameProps, 'title' | 'children'>;
+  onNext: Next;
+  last: boolean;
+}
 
 /**
  * The six-step first run. The current step is saved in setup.wizardStep, and
@@ -21,202 +34,218 @@ type Next = (changes?: Partial<AppData>) => Promise<void>;
  */
 export function SetupWizard() {
   const { data, save } = useStore();
-  const { restart } = useNav();
+  const { restart, navigate } = useNav();
   const [problem, setProblem] = useState<string | null>(null);
   const step = data.setup.wizardStep ?? 1;
+  // Without numbers, there's nothing to choose about what shows without them.
   const total = data.security.lockEnabled ? 6 : 5;
 
   const go = async (target: number, changes: Partial<AppData> = {}) => {
     setProblem(null);
     // A step that turns the lock off shortens the wizard.
     const lockOn = (changes.security ?? data.security).lockEnabled;
-    const last = lockOn ? 6 : 5;
     try {
-      if (target > last) {
+      if (target > (lockOn ? 6 : 5)) {
         await save({ ...changes, setup: { ...data.setup, mode: 'real', wizardStep: null } });
         void persistStorage();
-        restart({ unlocked: true, flash: 'setup-done' });
+        restart({ helper: '/setup/done' });
       } else {
         await save({ ...changes, setup: { ...data.setup, wizardStep: target } });
       }
     } catch {
-      setProblem("That couldn't be saved. Please try again.");
+      setProblem('That couldn’t be saved. Please try again.');
     }
   };
 
-  const next: Next = (changes) => go(step + 1, changes);
-  const skip = () => go(step + 1);
-  const isLast = step === total;
+  const props: StepProps = {
+    frame: { step, total, problem, onBack: () => (step > 1 ? void go(step - 1) : navigate('/welcome')) },
+    onNext: (changes) => go(step + 1, changes),
+    last: step === total,
+  };
+  if (step === 1) return <HelperPinStep {...props} />;
+  if (step === 2) return <AboutStep {...props} />;
+  if (step === 3) return <NumbersStep {...props} />;
+  if (step === 4) return <HomeStep {...props} />;
+  if (step === 5) return <ContactStep {...props} />;
+  return <ShowsStep {...props} />;
+}
 
+interface FrameProps {
+  step: number;
+  total: number;
+  problem: string | null;
+  onBack: () => void;
+  title: string;
+  sub?: ReactNode;
+  /** The main button. Steps with a keypad go on by themselves. */
+  next?: { label: string; onClick: () => void };
+  /** What's still needed, said when Next is tapped too soon. */
+  missing?: string | null;
+  skip?: { label: string; onClick: () => void };
+  children: ReactNode;
+}
+
+function Frame({ step, total, problem, onBack, title, sub, next, missing, skip, children }: FrameProps) {
+  const wrong = missing ?? problem;
   return (
-    <Screen
-      tone="helper"
-      top={
-        <TopBar
-          back={step > 1 ? { label: 'Back', onClick: () => void go(step - 1) } : undefined}
-          left={
-            <span className="brand">
-              <BrandMark />
-              RememberMe
-            </span>
-          }
-        />
-      }
+    <Page
+      tint="helper"
+      className="first-run"
       label="Set up RememberMe"
+      back={{ label: 'Back', onClick: onBack }}
+      below={
+        <div className="h-foot">
+          {wrong ? (
+            <p className="field-error" role="alert">
+              {wrong}
+            </p>
+          ) : null}
+          {next ? <Big onClick={next.onClick}>{next.label}</Big> : null}
+          {skip ? (
+            <button type="button" className="h-link is-grey is-plain" onClick={skip.onClick}>
+              {skip.label}
+            </button>
+          ) : (
+            <p className="h-note">Saved as you go. Stop any time.</p>
+          )}
+        </div>
+      }
     >
-      <div>
-        <p className="wizard-count">
+      <div className="h-steps">
+        <p>
           Step {step} of {total}
         </p>
-        <div className="step-progress" aria-hidden>
+        <div aria-hidden>
           {Array.from({ length: total }, (_, i) => (
-            <span key={i} className={i < step ? 'is-done' : ''} />
+            <span key={i} className={i < step ? 'is-done' : undefined} />
           ))}
         </div>
       </div>
-      {problem ? <Notice tone="warn">{problem}</Notice> : null}
-      {step === 1 ? <HelperPinStep data={data} onNext={next} /> : null}
-      {step === 2 ? <AboutStep data={data} onNext={next} /> : null}
-      {step === 3 ? <PinStep data={data} onNext={next} /> : null}
-      {step === 4 ? <HomeStep data={data} onNext={next} onSkip={skip} /> : null}
-      {step === 5 ? <ContactStep data={data} onNext={next} onSkip={skip} last={isLast} /> : null}
-      {step === 6 ? <ApprovalsStep data={data} onNext={next} /> : null}
-    </Screen>
+      <Title className="is-question">{title}</Title>
+      {sub ? <p className="h-sub">{sub}</p> : null}
+      {children}
+    </Page>
   );
 }
 
-function HelperPinStep({ data, onNext }: { data: AppData; onNext: Next }) {
+function HelperPinStep({ frame, onNext }: StepProps) {
+  const { data } = useStore();
   return (
-    <>
-      <Heading sub="Only people who know this can change RememberMe. Keep it somewhere safe.">Choose a helper PIN</Heading>
-      <ChoosePin
-        length={HELPER_PIN_LENGTH}
-        onChosen={async (pin) => onNext({ security: { ...data.security, helperPin: await hashPin(pin) } })}
+    <Frame {...frame} title="First, choose your helper PIN" sub="Only people who know it can change what’s on this phone. Keep it somewhere safe.">
+      <ChoosePin length={HELPER_PIN_LENGTH} onChosen={async (pin) => onNext({ security: { ...data.security, helperPin: await hashPin(pin) } })} />
+    </Frame>
+  );
+}
+
+function AboutStep({ frame, onNext }: StepProps) {
+  const { data } = useStore();
+  const [draft, setDraft] = useState(() => {
+    const { preferredName, pronoun, photo } = data.profile;
+    return { preferredName, pronoun, photo };
+  });
+  const [asked, setAsked] = useState(false);
+  const name = draft.preferredName.trim();
+  return (
+    <Frame
+      {...frame}
+      title="Who is this phone for?"
+      missing={asked && !name ? 'Add the name they like to be called.' : null}
+      next={{
+        label: 'Next',
+        onClick: () => {
+          setAsked(true);
+          if (name) void onNext({ profile: { ...data.profile, ...draft, preferredName: name } });
+        },
+      }}
+    >
+      <TextField label="The name they like to be called" value={draft.preferredName} maxLength={60} onChange={(preferredName) => setDraft({ ...draft, preferredName })} />
+      <PhotoField
+        label="Their photo"
+        kind="person"
+        name={name}
+        value={draft.photo}
+        defaultAlt={name ? `${name} smiling` : 'My photo'}
+        onChange={(photo) => setDraft({ ...draft, photo })}
       />
-    </>
+      <PronounField value={draft.pronoun} onChange={(pronoun) => setDraft({ ...draft, pronoun })} />
+    </Frame>
   );
 }
 
-function AboutStep({ data, onNext }: { data: AppData; onNext: Next }) {
-  const [name, setName] = useState(data.profile.preferredName);
-  const [photo, setPhoto] = useState(data.profile.photo);
-  const trimmed = name.trim();
+function NumbersStep({ frame, onNext }: StepProps) {
+  const { data } = useStore();
+  const who = useWho();
   return (
-    <>
-      <Heading sub="The name they like to be called, and a photo they recognise.">About them</Heading>
-      <Stack>
-        <TextField label="Preferred name" value={name} onChange={setName} maxLength={60} />
-        <PhotoField
-          label="Their photo (optional)"
-          value={photo}
-          onChange={setPhoto}
-          kind="person"
-          defaultAlt={trimmed ? `Photo of ${trimmed}` : 'Their photo'}
-          name={trimmed}
-        />
-        <Button
-          variant="primary"
-          icon={ArrowRight}
-          iconEnd
-          disabled={!trimmed}
-          onClick={() => void onNext({ profile: { ...data.profile, preferredName: trimmed, photo } })}
-        >
-          Next
-        </Button>
-      </Stack>
-    </>
+    <Frame
+      {...frame}
+      title={`Choose ${who.name}’s ${PIN_LENGTH} numbers`}
+      sub={`${who.They} ${who.verb('open', 'opens')} RememberMe with them. Pick different ones from the phone’s own, or leave them out and it opens straight to Today.`}
+      skip={{
+        label: 'Open without numbers',
+        onClick: () => void onNext({ security: { ...data.security, personPin: null, lockEnabled: false } }),
+      }}
+    >
+      <ChoosePin length={PIN_LENGTH} onChosen={async (pin) => onNext({ security: { ...data.security, personPin: await hashPin(pin), lockEnabled: true } })} />
+    </Frame>
   );
 }
 
-function PinStep({ data, onNext }: { data: AppData; onNext: Next }) {
+function HomeStep({ frame, onNext }: StepProps) {
+  const { data } = useStore();
+  const who = useWho();
+  const [draft, setDraft] = useState(() => {
+    const { photo, cue, address } = data.home;
+    return { photo, cue, address };
+  });
   return (
-    <>
-      <Heading sub="They'll use it to open RememberMe. Use a different PIN from the phone's own passcode.">
-        Choose their PIN
-      </Heading>
-      <ChoosePin
-        length={PIN_LENGTH}
-        onChosen={async (pin) =>
-          onNext({ security: { ...data.security, personPin: await hashPin(pin), lockEnabled: true } })
-        }
+    <Frame
+      {...frame}
+      title={`Where does ${who.name} live?`}
+      sub={`A photo and a few words help ${who.them} know ${who.they} ${who.verb('are', 'is')} home.`}
+      next={{ label: 'Next', onClick: () => void onNext({ home: { ...data.home, photo: draft.photo, cue: draft.cue.trim(), address: draft.address.trim() } }) }}
+      skip={{ label: 'Skip for now', onClick: () => void onNext() }}
+    >
+      <PhotoField
+        label="A photo of the front door"
+        hint="Without the house number, if you can."
+        value={draft.photo}
+        defaultAlt="My front door"
+        onChange={(photo) => setDraft({ ...draft, photo })}
       />
-      <Stack gap="sm">
-        <Button
-          variant="quiet"
-          size="md"
-          onClick={() => void onNext({ security: { ...data.security, personPin: null, lockEnabled: false } })}
-        >
-          Don't use a PIN
-        </Button>
-        <p className="field-hint">Without a PIN, RememberMe opens straight to Today.</p>
-      </Stack>
-    </>
+      <TextField label={`How ${who.name} would know it`} placeholder="My front door is blue." value={draft.cue} maxLength={120} onChange={(cue) => setDraft({ ...draft, cue })} />
+      <TextField label="Address" hint="Hidden until the app is open." value={draft.address} onChange={(address) => setDraft({ ...draft, address })} />
+    </Frame>
   );
 }
 
-function HomeStep({ data, onNext, onSkip }: { data: AppData; onNext: Next; onSkip: () => void }) {
-  const [photo, setPhoto] = useState(data.home.photo);
-  const [cue, setCue] = useState(data.home.cue);
-  const [address, setAddress] = useState(data.home.address);
-  return (
-    <>
-      <Heading sub="A photo and a few words help them recognise home.">Home</Heading>
-      <Stack>
-        <PhotoField label="Photo of home (optional)" value={photo} onChange={setPhoto} defaultAlt="The front of home" />
-        <TextField
-          label="Something to recognise it by (optional)"
-          hint='For example: "My front door is blue."'
-          value={cue}
-          onChange={setCue}
-        />
-        <TextField label="Address (optional)" hint="Shown only after unlock." value={address} onChange={setAddress} />
-        <Button
-          variant="primary"
-          icon={ArrowRight}
-          iconEnd
-          onClick={() => void onNext({ home: { ...data.home, photo, cue: cue.trim(), address: address.trim() } })}
-        >
-          Next
-        </Button>
-        <Button variant="quiet" size="md" onClick={onSkip}>
-          Skip for now
-        </Button>
-      </Stack>
-    </>
-  );
-}
-
-function ContactStep({
-  data,
-  onNext,
-  onSkip,
-  last,
-}: {
-  data: AppData;
-  onNext: Next;
-  onSkip: () => void;
-  last: boolean;
-}) {
+function ContactStep({ frame, onNext, last }: StepProps) {
+  const { data } = useStore();
+  const who = useWho();
   // Editing the first contact, so going Back and Next never adds a second one.
   const existing: Contact | undefined = data.contacts[0];
-  const [name, setName] = useState(existing?.name ?? '');
-  const [relationship, setRelationship] = useState(existing?.relationship ?? '');
-  const [phone, setPhone] = useState(existing?.phone ?? '');
-  const [photo, setPhoto] = useState(existing?.photo ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState(() => ({
+    name: existing?.name ?? '',
+    relationship: existing?.relationship ?? '',
+    phone: existing?.phone ?? '',
+    photo: existing?.photo ?? null,
+  }));
+  const [asked, setAsked] = useState(false);
+  const name = draft.name.trim();
+  const phone = draft.phone.trim();
+  const skipWords = last ? 'Skip and finish' : 'Skip for now';
+  const missing = !name && phone ? 'Add a name' : name && !phone ? 'Add a phone number' : null;
 
   const next = () => {
-    if (!name.trim()) return onSkip();
-    if (!phone.trim()) {
-      setError(`Add a phone number, or tap ${last ? 'Skip and finish' : 'Skip for now'}.`);
-      return;
-    }
+    setAsked(true);
+    if (!name && !phone) return void onNext();
+    if (missing) return;
     const contact: Contact = {
+      ...existing,
       id: existing?.id ?? newId('contact'),
-      name: name.trim(),
-      relationship: relationship.trim(),
-      phone: phone.trim(),
-      photo,
+      name,
+      relationship: draft.relationship.trim(),
+      phone,
+      photo: draft.photo,
       primary: true,
       voice: existing?.voice ?? null,
       order: 0,
@@ -225,90 +254,89 @@ function ContactStep({
   };
 
   return (
-    <>
-      <Heading sub="The person they'd most like to call for help. You can add more people later.">Someone they trust</Heading>
-      <Stack>
-        <TextField label="Name" value={name} onChange={setName} maxLength={60} />
-        <TextField label="Relationship (optional)" hint="For example: My daughter" value={relationship} onChange={setRelationship} />
-        <TextField label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={setPhone} />
-        <PhotoField
-          label="Their photo (optional)"
-          value={photo}
-          onChange={setPhoto}
-          kind="person"
-          defaultAlt={name.trim() ? `Photo of ${name.trim()}` : 'Photo'}
-          name={name.trim()}
-        />
-        {error ? (
-          <div role="alert">
-            <Notice tone="warn">{error}</Notice>
-          </div>
-        ) : null}
-        <Button variant="primary" icon={last ? Check : ArrowRight} iconEnd={!last} onClick={next}>
-          {last ? 'Finish' : 'Next'}
-        </Button>
-        <Button variant="quiet" size="md" onClick={onSkip}>
-          {last ? 'Skip and finish' : 'Skip for now'}
-        </Button>
-      </Stack>
-    </>
+    <Frame
+      {...frame}
+      title={`Who should ${who.name} call if ${who.they} ${who.verb('need', 'needs')} help?`}
+      missing={asked && missing ? `${missing}, or tap ${skipWords}.` : null}
+      next={{ label: last ? 'Finish' : 'Next', onClick: next }}
+      skip={{ label: skipWords, onClick: () => void onNext() }}
+    >
+      <TextField label="Name" value={draft.name} maxLength={60} onChange={(v) => setDraft({ ...draft, name: v })} />
+      <TextField label={`Who they are to ${who.name}`} placeholder="My daughter" value={draft.relationship} maxLength={60} onChange={(relationship) => setDraft({ ...draft, relationship })} />
+      <TextField label="Phone number" type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} maxLength={30} onChange={(v) => setDraft({ ...draft, phone: v })} />
+      <PhotoField
+        bare
+        label="Photo"
+        kind="person"
+        name={name}
+        value={draft.photo}
+        defaultAlt={name ? `${name} smiling` : 'Someone in the family'}
+        onChange={(photo) => setDraft({ ...draft, photo })}
+      />
+    </Frame>
   );
 }
 
-function ApprovalsStep({ data, onNext }: { data: AppData; onNext: Next }) {
-  const [a, setA] = useState<Approvals>(data.approvals);
+function ShowsStep({ frame, onNext }: StepProps) {
+  const { data } = useStore();
+  const who = useWho();
+  const { problem, run } = useSaver();
   const [previewing, setPreviewing] = useState(false);
-  const p = data.profile;
-  const h = data.home;
-  const c: Contact | undefined = data.contacts[0];
-  const setContact = (patch: Partial<Approvals['contact']>) =>
-    setA((x) => ({ ...x, contact: { ...x.contact, ...patch, id: c?.id ?? null } }));
+  return (
+    <Frame
+      {...frame}
+      problem={problem ?? frame.problem}
+      title={`What shows without ${who.their} numbers?`}
+      sub={`This is what helps when the numbers won’t come. Anyone holding the phone can see it, so decide with ${who.name}.`}
+      next={{ label: 'Finish', onClick: () => void onNext() }}
+    >
+      <ShowSwitches run={run} />
+      <Button icon={Eye} onClick={() => setPreviewing(true)}>
+        See what {who.name} sees
+      </Button>
+      {previewing ? <LockedPreviewModal source={data} onClose={() => setPreviewing(false)} /> : null}
+    </Frame>
+  );
+}
 
-  const rows: Array<{ label: string; show: boolean; checked: boolean; set: (v: boolean) => void; description?: string }> = [
-    { label: `Their name (${p.preferredName})`, show: !!p.preferredName.trim(), checked: a.youName, set: (v) => setA((x) => ({ ...x, youName: v })) },
-    { label: 'Their photo', show: !!p.photo, checked: a.youPhoto, set: (v) => setA((x) => ({ ...x, youPhoto: v })) },
-    { label: 'Photo of home', show: !!h.photo, checked: a.homePhoto, set: (v) => setA((x) => ({ ...x, homePhoto: v })) },
-    { label: `“${h.cue}”`, show: !!h.cue.trim(), checked: a.homeCue, set: (v) => setA((x) => ({ ...x, homeCue: v })) },
-  ];
-  if (c) {
-    rows.push(
-      { label: `${c.name}'s name`, show: true, checked: a.contact.name, set: (v) => setContact({ name: v }) },
-      { label: `${c.name}'s relationship`, show: !!c.relationship.trim(), checked: a.contact.relationship, set: (v) => setContact({ relationship: v }) },
-      { label: `${c.name}'s photo`, show: !!c.photo, checked: a.contact.photo, set: (v) => setContact({ photo: v }) },
-      {
-        label: `Button to call ${c.name}`,
-        show: !!c.phone.trim(),
-        checked: a.contact.call,
-        set: (v) => setContact({ call: v }),
-        description: "The phone's dialer may show this number on the lock screen.",
-      },
-    );
-  }
-  const visible = rows.filter((r) => r.show);
+/** The end of setting up: ready to hand over, or to add more while the helper is still here. */
+export function SetupDone() {
+  const { data } = useStore();
+  const { navigate } = useNav();
+  const who = useWho();
+  const contact = helpCardContact(data);
+  const faces = [data.profile.photo, contact?.photo].filter((p) => !!p);
+  const can = [
+    showing(data, 'home').on && `see ${who.their} front door`,
+    showing(data, 'contact').on && showing(data, 'contact').words.includes('Call button') && `call ${contact?.name.trim()}`,
+  ].filter(Boolean);
 
   return (
-    <>
-      <Heading sub="Choose what may show on the help screen while RememberMe is locked. Everything else stays private. You can change this later.">
-        Before unlock
-      </Heading>
-      <Stack>
-        {visible.length ? (
-          <Card>
-            {visible.map((r) => (
-              <Switch key={r.label} label={r.label} description={r.description} checked={r.checked} onChange={r.set} />
+    <Page tint="helper" label="Setting up is finished" className="is-warm">
+      <div className="h-middle">
+        {faces.length ? (
+          <div className="h-faces">
+            {faces.map((p) => (
+              <Photo key={p.id} photo={{ id: p.id, alt: '' }} kind="person" />
             ))}
-          </Card>
-        ) : (
-          <Notice>Nothing has been added yet that could show before unlock.</Notice>
-        )}
-        <Button icon={Eye} onClick={() => setPreviewing(true)}>
-          Preview locked view
-        </Button>
-        <Button variant="primary" icon={Check} onClick={() => void onNext({ approvals: a })}>
-          Finish
-        </Button>
-      </Stack>
-      {previewing ? <LockedPreviewModal source={{ ...data, approvals: a }} onClose={() => setPreviewing(false)} /> : null}
-    </>
+          </div>
+        ) : null}
+        <Title className="is-big">{who.Name}’s phone is ready</Title>
+        <p className="h-sub">
+          {!data.security.lockEnabled
+            ? 'It opens straight to Today, with no numbers to remember.'
+            : can.length
+              ? `Without ${who.their} numbers, ${who.they} can ${can.join(' and ')}.`
+              : `Without ${who.their} numbers, ${who.they} can still tap “I need…”.`}
+        </p>
+      </div>
+      <div className="h-end">
+        <Big onClick={() => navigate('/today', { flash: 'setup-done' })}>Give the phone to {who.name}</Big>
+        <Big look="line" onClick={() => navigate('/setup/pages')}>
+          Add more first
+        </Big>
+        <p className="h-note">Photos, music and {who.their} day can wait. Add them whenever you like.</p>
+      </div>
+    </Page>
   );
 }

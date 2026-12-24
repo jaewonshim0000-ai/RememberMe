@@ -76,6 +76,13 @@ async function enterPin(user: ReturnType<typeof userEvent.setup>, digits: string
   await waitFor(() => expect(screen.queryByText(/Checking/)).not.toBeInTheDocument());
 }
 
+/** The helper PIN pad has its own Open button. */
+async function openGate(user: ReturnType<typeof userEvent.setup>, pin = HELPER_PIN) {
+  await enterPin(user, pin);
+  await user.click(screen.getByRole('button', { name: 'Open' }));
+  await waitFor(() => expect(screen.queryByText(/Checking/)).not.toBeInTheDocument());
+}
+
 function goToHash(path: string) {
   act(() => {
     window.history.pushState(null, '', `#${path}`);
@@ -98,26 +105,28 @@ async function quickSetup(
   { pin = '1357', name = 'Ada' }: { pin?: string | null; name?: string } = {},
 ) {
   await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
-  await screen.findByRole('heading', { name: 'Choose a helper PIN' });
+  await screen.findByRole('heading', { name: 'First, choose your helper PIN' });
   await enterPin(user, HELPER_PIN);
   await enterPin(user, HELPER_PIN);
-  await user.type(await screen.findByLabelText('Preferred name'), name);
+  await user.type(await screen.findByLabelText('The name they like to be called'), name);
   await user.click(screen.getByRole('button', { name: 'Next' }));
-  await screen.findByRole('heading', { name: 'Choose their PIN' });
+  await screen.findByRole('heading', { name: `Choose ${name}’s 4 numbers` });
   if (pin) {
     await enterPin(user, pin);
     await enterPin(user, pin);
   } else {
-    await user.click(screen.getByRole('button', { name: "Don't use a PIN" }));
+    await user.click(screen.getByRole('button', { name: 'Open without numbers' }));
   }
-  await screen.findByRole('heading', { name: 'Home' });
+  await screen.findByRole('heading', { name: `Where does ${name} live?` });
   await user.click(screen.getByRole('button', { name: 'Skip for now' }));
-  await screen.findByRole('heading', { name: 'Someone they trust' });
+  await screen.findByRole('heading', { name: `Who should ${name} call if they need help?` });
   await user.click(screen.getByRole('button', { name: pin ? 'Skip for now' : 'Skip and finish' }));
   if (pin) {
-    await screen.findByRole('heading', { name: 'Before unlock' });
+    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
     await user.click(screen.getByRole('button', { name: 'Finish' }));
   }
+  await screen.findByRole('heading', { name: `${name}’s phone is ready` });
+  await user.click(screen.getByRole('button', { name: `Give the phone to ${name}` }));
   await screen.findByRole('heading', { name: TODAY });
   expect(screen.getByText(greeting(name))).toBeInTheDocument();
 }
@@ -433,13 +442,14 @@ describe('daily companion', () => {
     const { user, backend } = await unlock();
     goToHash('/setup/memories/memory-garden');
     await user.click(within(await screen.findByRole('group', { name: 'Who is in it?' })).getByRole('button', { name: 'Priya' }));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/setup/family/contact-priya');
-    await user.click(await screen.findByRole('button', { name: 'Add a fact' }));
+    await user.click(await screen.findByText('More about Priya'));
+    await user.click(screen.getByRole('button', { name: 'Add a fact' }));
     await user.type(screen.getByLabelText('Fact 3'), 'Has a dog called Moss.');
-    fireEvent.change(screen.getByLabelText('Birthday (optional)'), { target: { value: '1988-05-06' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.change(screen.getByLabelText('Birthday'), { target: { value: '1988-05-06' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/family/contact-priya?from=today&more=1');
     expect(await screen.findByText('Has a dog called Moss.')).toBeInTheDocument();
@@ -544,10 +554,12 @@ describe('daily companion', () => {
     await user.click(within(document.querySelector<HTMLElement>('.edit-fold[open]')!).getByRole('button', { name: 'Move it on the photo' }));
     fireEvent.click(photo, { clientX: 100, clientY: 20 });
     expect(screen.queryByText(/^Now tap the photo/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     expect(await spot()).toMatchObject({ x: 50, y: 20 });
     // Nothing was added by that tap.
+    goToHash('/setup/home/space-kitchen');
+    await screen.findByRole('button', { name: '2: Tea bags' });
     expect(document.querySelectorAll('.hotspot')).toHaveLength(4);
   });
 
@@ -567,17 +579,17 @@ describe('daily companion', () => {
   it('tells their life story a chapter at a time, and a helper can add to it', async () => {
     const { user } = await unlock();
     goToHash('/setup/you');
-    await user.click(await screen.findByRole('button', { name: /Write their life story/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add to her life story' }));
     await user.click(await screen.findByRole('button', { name: 'Remove chapter 2' }));
     await user.click(screen.getByRole('button', { name: 'Move chapter 3 up' }));
     await user.click(screen.getByRole('button', { name: 'Add a chapter' }));
-    await user.type(screen.getAllByLabelText('Title')[3], 'Grandchildren');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.type(screen.getAllByLabelText('What is it about?')[3], 'Grandchildren');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
-    // Saving the page before doesn't undo the story.
-    goToHash('/setup/you');
-    fireEvent.change(await screen.findByLabelText('Birthday (optional)'), { target: { value: '1938-06-01' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    // Saving the name and photo doesn't undo the story.
+    goToHash('/setup/you/name');
+    fireEvent.change(await screen.findByLabelText('Her birthday'), { target: { value: '1938-06-01' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/you');
     await user.click(await screen.findByRole('button', { name: 'My life story' }));
@@ -664,9 +676,9 @@ describe('through the day', () => {
     await user.click(screen.getByRole('button', { name: 'Breathe with me' }));
     await user.click(screen.getByRole('button', { name: 'Stop' }));
     expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
-    goToHash('/setup/routine');
-    await user.type(await screen.findByLabelText('Words for the night'), 'Maya will ring after breakfast.');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    goToHash('/setup/routine/night');
+    await user.type(await screen.findByLabelText('Your words'), 'Maya will ring after breakfast.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/today');
     expect(await screen.findByText('Maya will ring after breakfast.')).toBeInTheDocument();
@@ -719,12 +731,14 @@ describe('through the day', () => {
     const { user } = await unlock();
     expect(screen.queryByRole('button', { name: 'Get ready' })).not.toBeInTheDocument();
     goToHash('/setup/routine');
-    await user.selectOptions(await screen.findByLabelText('Steps to get ready for Tea with Maya'), 'Make a cup of tea');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
+    await user.click(await screen.findByText('How long, and getting ready'));
+    await user.selectOptions(screen.getByLabelText('Steps to get ready first'), 'Make a cup of tea');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/setup/routine/routine-tea');
-    await user.type((await screen.findAllByLabelText('Words on the button (optional)'))[0], 'The kettle is on');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.type((await screen.findAllByLabelText('Words on the button when it’s done'))[0], 'The kettle is on');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/today');
     await user.click(await screen.findByRole('button', { name: 'Get ready' }));
@@ -746,8 +760,10 @@ describe('through the day', () => {
     expect(card).toHaveTextContent('Tea with Maya');
     expect(card.querySelector('img')).toBeInTheDocument();
     goToHash('/setup/routine');
-    await user.selectOptions(await screen.findByLabelText('How long Tea with Maya lasts'), 'About 2 hours');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
+    await user.click(await screen.findByText('How long, and getting ready'));
+    await user.selectOptions(screen.getByLabelText('How long?'), 'About 2 hours');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     vi.setSystemTime(new Date(2026, 10, 18, 16, 30));
     goToHash('/today');
@@ -762,9 +778,9 @@ describe('through the day', () => {
   it('wishes them a happy birthday on the day only', async () => {
     vi.setSystemTime(new Date(2027, 5, 1, 9, 0));
     const { user } = await unlock();
-    goToHash('/setup/you');
-    fireEvent.change(await screen.findByLabelText('Birthday (optional)'), { target: { value: '1938-06-01' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    goToHash('/setup/you/name');
+    fireEvent.change(await screen.findByLabelText('Her birthday'), { target: { value: '1938-06-01' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/today');
     expect(await screen.findByText('Happy birthday, Peggy')).toBeInTheDocument();
@@ -778,8 +794,8 @@ describe('through the day', () => {
     vi.setSystemTime(new Date(2026, 10, 16, 12, 45));
     const { user } = await unlock();
     goToHash('/setup/routine/routine-tea');
-    fireEvent.change(await screen.findByLabelText('Time of day (optional)'), { target: { value: '13:00' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.change(await screen.findByLabelText('What time?'), { target: { value: '13:00' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     goToHash('/today');
     await user.click(await screen.findByRole('button', { name: 'Start' }));
@@ -794,12 +810,14 @@ describe('through the day', () => {
     const { user } = await unlock();
     expect(screen.getByRole('region', { name: 'Next' })).toHaveTextContent('Tea with Maya');
     goToHash('/setup/routine');
-    await user.click(await screen.findByText('Tea with Maya', { selector: '.edit-fold-title' }));
-    const days = screen.getByRole('group', { name: 'Days for Tea with Maya' });
-    await user.click(within(days).getByRole('button', { name: 'Thursday' }));
+    await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
+    const days = await screen.findByRole('group', { name: 'Days for Tea with Maya' });
+    await user.click(within(days).getByRole('button', { name: 'Choose days' }));
+    await user.click(screen.getByRole('button', { name: 'Thursday' }));
     expect(within(days).getByRole('button', { name: 'Every day' })).toHaveAttribute('aria-pressed', 'false');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
+    expect(screen.getByText('Thursdays')).toBeInTheDocument();
     goToHash('/today');
     expect(await screen.findByRole('region', { name: 'Next' })).toHaveTextContent('Dinner');
     goToHash('/family');
@@ -812,14 +830,14 @@ describe('through the day', () => {
     vi.setSystemTime(new Date(2026, 10, 16, 9, 30)); // Monday
     const { user } = await unlock();
     goToHash('/setup/routine/routine-go-out');
-    fireEvent.change(await screen.findByLabelText('Time of day (optional)'), { target: { value: '10:00' } });
-    await user.click(await screen.findByRole('button', { name: 'Tuesday' }));
+    fireEvent.change(await screen.findByLabelText('What time?'), { target: { value: '10:00' } });
+    await user.click(await screen.findByRole('button', { name: 'Choose days' }));
+    await user.click(screen.getByRole('button', { name: 'Tuesday' }));
     await user.click(screen.getByRole('button', { name: 'Wednesday' }));
     await user.click(screen.getByRole('button', { name: 'Tuesday' }));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
-    goToHash('/setup/routine');
-    expect(await screen.findByRole('button', { name: /Get ready to go out.*Wed$/ })).toBeInTheDocument();
+    expect(screen.getByText('Wednesdays, 4 steps')).toBeInTheDocument();
     // Its time is for Wednesdays, so it isn't in Monday's plan.
     goToHash('/routine');
     await user.click(await screen.findByRole('button', { name: 'More about my day' }));
@@ -920,8 +938,9 @@ describe('background music', () => {
     await user.click(await screen.findByRole('button', { name: 'Play' }));
     await screen.findByRole('button', { name: /music is playing/ });
     await openHelper(user);
-    await user.click(screen.getByRole('button', { name: /^Music/ }));
-    const toggle = screen.getByRole('switch', { name: 'Play music in the background' });
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Words and sound/ }));
+    const toggle = screen.getByRole('switch', { name: 'Start music by itself' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
@@ -938,9 +957,8 @@ describe('background music', () => {
 describe('setup and consent', () => {
   it('stopping an item removes it from the locked view immediately', async () => {
     const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /Before unlock/ }));
-    const labels = ['Maya voice message', 'landmark cue', 'Maya name', 'relationship', 'Maya photo', 'a call button'];
-    const toggles = labels.map((label) => screen.getByRole('switch', { name: `Show before unlock: ${label}` }));
+    goToHash('/setup/privacy/each');
+    const toggles = ['Home', 'Maya', 'Maya’s message'].map((name) => screen.getByRole('switch', { name }));
     for (const toggle of toggles) expect(toggle).toHaveAttribute('aria-checked', 'true');
     act(() => {
       for (const toggle of toggles) fireEvent.click(toggle);
@@ -962,71 +980,65 @@ describe('setup and consent', () => {
 
   it("asks before the phone's own Back button loses unsaved changes", async () => {
     const { user } = await unlockToSetup();
-    await user.click(await screen.findByRole('button', { name: /^About you/ }));
-    const name = await screen.findByLabelText('Preferred name');
+    goToHash('/setup/you');
+    await user.click(await screen.findByRole('button', { name: 'Change Name and photo' }));
+    const name = await screen.findByLabelText('The name she likes to be called');
     await user.type(name, ' Ann');
     act(() => window.history.back());
     await user.click(await screen.findByRole('button', { name: 'Stay here' }));
-    expect(screen.getByLabelText('Preferred name')).toHaveValue('Peggy Ann');
+    expect(screen.getByLabelText('The name she likes to be called')).toHaveValue('Peggy Ann');
     act(() => window.history.back());
     await user.click(await screen.findByRole('button', { name: 'Leave without saving' }));
-    expect(await screen.findByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'About Peggy' })).toBeInTheDocument();
     // With nothing unsaved, Back just goes back.
-    await user.click(screen.getByRole('button', { name: /^About you/ }));
-    await screen.findByLabelText('Preferred name');
+    await user.click(screen.getByRole('button', { name: 'Change Name and photo' }));
+    await screen.findByLabelText('The name she likes to be called');
     act(() => window.history.back());
-    expect(await screen.findByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'About Peggy' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('new switches start off, and preview shows the draft before saving', async () => {
+  it('a switch takes effect at once, and "See what Peggy sees" is exactly the locked screen', async () => {
     const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /About you/ }));
-    const voiceSwitch = screen.getByRole('switch', { name: /Show before unlock: voice message/ });
+    goToHash('/setup/privacy/each');
+    const voiceSwitch = screen.getByRole('switch', { name: 'Her own message' });
     expect(voiceSwitch).toHaveAttribute('aria-checked', 'false');
     await user.click(voiceSwitch);
-    expect(voiceSwitch).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText('You have changes that are not saved yet.')).toBeInTheDocument();
+    await waitFor(() => expect(voiceSwitch).toHaveAttribute('aria-checked', 'true'));
 
-    await user.click(screen.getByRole('button', { name: 'Preview locked view' }));
+    await user.click(screen.getByRole('button', { name: 'See what Peggy sees' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /^You/ }));
     expect(within(dialog).getByRole('button', { name: 'Hear my message' })).toBeInTheDocument();
     // The preview looks exactly like the locked screen: nothing leads into the app.
     expect(within(dialog).queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
-  it('adding a person keeps every Show before unlock switch off', async () => {
-    const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /^Family/ }));
+  it('adding a person shares nothing about them', async () => {
+    const { user, backend } = await unlockToSetup();
+    const before = await backend.getKV('approvals');
     await user.click(screen.getByRole('button', { name: 'Add a person' }));
     await user.type(screen.getByLabelText('Name'), 'Ruth');
     await user.type(screen.getByLabelText('Phone number'), '07700 900999');
-    for (const sw of screen.getAllByRole('switch', { name: /Show before unlock/ })) {
-      expect(sw).toHaveAttribute('aria-checked', 'false');
-    }
-    expect(screen.getByRole('switch', { name: "Show before unlock: Ruth's voice message" })).toBeDisabled();
-    expect(screen.getByText('A voice message from Ruth')).toBeInTheDocument();
+    expect(screen.getByText('A message in Ruth’s voice')).toBeInTheDocument();
     expect(screen.getByText(/Hi, it’s Ruth\. You’re Peggy, and you’re safe\./)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Relationship'), 'My niece');
+    await user.type(screen.getByLabelText('Who they are to Peggy'), 'My niece');
     expect(screen.getByText(/Hi, it’s Ruth, your niece\. You’re Peggy/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Back to Family setup' }));
     expect(screen.getByText('Ruth')).toBeInTheDocument();
+    expect(await backend.getKV('approvals')).toEqual(before);
   });
 
   it('a helper can add a favourite song', async () => {
     const { user } = await unlockToSetup();
+    await user.click(screen.getByRole('button', { name: 'Pages' }));
     await user.click(screen.getByRole('button', { name: /^Music/ }));
     await user.click(screen.getByRole('button', { name: 'Add a song' }));
-    await user.type(screen.getByLabelText('Song name'), 'Blue Skies Over Riverton');
-    await user.type(screen.getByLabelText('The memory it brings back (optional)'), 'Our first holiday.');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.type(screen.getByLabelText('Name of the song'), 'Blue Skies Over Riverton');
+    await user.type(screen.getByLabelText('The memory it brings back'), 'Our first holiday.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     goToHash('/music?more=1');
     await user.click(screen.getByRole('button', { name: /^Blue Skies Over Riverton/ }));
@@ -1036,8 +1048,9 @@ describe('setup and consent', () => {
 
   it('erase everything returns to Welcome with nothing kept', async () => {
     const { user, backend } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /Settings and reset/ }));
-    await user.click(screen.getByRole('button', { name: 'Erase everything' }));
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'New phone, or start again' }));
+    await user.click(screen.getByRole('button', { name: 'Erase everything…' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Erase everything' }));
     expect(await screen.findByRole('heading', { name: 'RememberMe' })).toBeInTheDocument();
     expect(await backend.getAll('contacts')).toEqual([]);
@@ -1113,15 +1126,15 @@ describe('first run', () => {
     await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
     await enterPin(user, HELPER_PIN);
     await enterPin(user, HELPER_PIN);
-    await user.type(await screen.findByLabelText('Preferred name'), 'Ada');
+    await user.type(await screen.findByLabelText('The name they like to be called'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Choose their PIN' });
+    await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
     cleanup();
     render(<App backend={backend} loader={loader} />);
-    expect(await screen.findByRole('heading', { name: 'Choose their PIN' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' })).toBeInTheDocument();
     expect(screen.getByText('Step 3 of 6')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByLabelText('Preferred name')).toHaveValue('Ada');
+    expect(await screen.findByLabelText('The name they like to be called')).toHaveValue('Ada');
   });
 
   it('asks for a number for a named trusted person, and Back then Next never adds them twice', async () => {
@@ -1129,9 +1142,9 @@ describe('first run', () => {
     await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
     await enterPin(user, HELPER_PIN);
     await enterPin(user, HELPER_PIN);
-    await user.type(await screen.findByLabelText('Preferred name'), 'Ada');
+    await user.type(await screen.findByLabelText('The name they like to be called'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Choose their PIN' });
+    await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
     await enterPin(user, '1357');
     await enterPin(user, '1357');
     await user.click(await screen.findByRole('button', { name: 'Skip for now' }));
@@ -1140,13 +1153,16 @@ describe('first run', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Add a phone number');
     await user.type(screen.getByLabelText('Phone number'), '07700900123');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Before unlock' });
+    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByLabelText('Name')).toHaveValue('Maya');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Before unlock' });
-    await user.click(screen.getByRole('switch', { name: "Maya's name" }));
+    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
+    expect(screen.getByRole('switch', { name: 'Maya' })).toHaveAttribute('aria-checked', 'false');
+    await user.click(screen.getByRole('switch', { name: 'Maya' }));
     await user.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(await screen.findByText('Without their numbers, they can call Maya.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Give the phone to Ada' }));
     await screen.findByRole('heading', { name: TODAY });
     expect(await backend.getAll('contacts')).toHaveLength(1);
     expect((await backend.getKV<{ contact: { id: string; name: boolean } }>('approvals'))?.contact.name).toBe(true);
@@ -1189,7 +1205,7 @@ describe('helper gate', () => {
       await quickSetup(user);
       expect(screen.getByText(/All set/)).toBeInTheDocument();
       for (const name of [...taps, 'For my helper']) await user.click(screen.getByRole('button', { name }));
-      expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
       cleanup();
       window.location.hash = '';
     }
@@ -1200,63 +1216,64 @@ describe('helper gate', () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
-    for (let i = 0; i < 4; i++) await enterPin(user, '111111');
-    expect(screen.getByRole('status')).toHaveTextContent("That isn't the helper PIN.");
-    await enterPin(user, '111111');
+    expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
+    for (let i = 0; i < 4; i++) await openGate(user, '111111');
+    expect(screen.getByRole('status')).toHaveTextContent('That isn’t the helper PIN.');
+    await openGate(user, '111111');
     expect(screen.getByText(/Try again in 30 seconds/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '2' })).toBeDisabled();
 
     vi.setSystemTime(Date.now() + 30_000);
     await waitFor(() => expect(screen.getByRole('button', { name: '2' })).toBeEnabled(), { timeout: 2500 });
-    await enterPin(user, HELPER_PIN);
-    expect(await screen.findByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    await openGate(user);
+    expect(await screen.findByRole('heading', { name: 'Ada’s phone' })).toBeInTheDocument();
 
     // Moving between setup pages doesn't ask again.
-    goToHash('/setup/settings');
-    expect(screen.getByRole('heading', { name: 'Settings and reset' })).toBeInTheDocument();
-    goToHash('/setup');
-    expect(screen.getByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(screen.getByRole('heading', { name: 'Ada’s phone' })).toBeInTheDocument();
 
     vi.setSystemTime(Date.now() + 10 * 60_000);
     // The next tap in Helper setup finds the window closed and shows the gate.
-    await user.click(screen.getByRole('button', { name: 'Back to Today' }));
-    expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('heading', { name: TODAY })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pages' }));
+    expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to Ada' }));
+    expect(screen.getByRole('button', { name: 'For my helper' })).toBeInTheDocument();
   });
 
   it("asks for the helper PIN every time someone comes from the person's screens", async () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    expect(await screen.findByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    await openGate(user);
+    expect(await screen.findByRole('heading', { name: 'Ada’s phone' })).toBeInTheDocument();
     // Leaving for Today closes Helper setup, so coming straight back asks again.
-    await user.click(screen.getByRole('button', { name: 'Back to Today' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Ada' }));
     await openHelper(user);
-    expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
     // The same when leaving by typing an address.
-    await enterPin(user, HELPER_PIN);
-    await screen.findByRole('heading', { name: 'Helper setup' });
+    await openGate(user);
+    await screen.findByRole('heading', { name: 'Ada’s phone' });
     goToHash('/music');
     goToHash('/setup');
-    expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
   });
 
-  it('Cancel returns to Today without opening setup', async () => {
+  it('goes back to You without opening setup', async () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('heading', { name: TODAY })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to Ada' }));
+    expect(screen.getByRole('button', { name: 'For my helper' })).toBeInTheDocument();
   });
 
-  it('a forgotten helper PIN can only lead to erasing, after two confirmations', async () => {
+  it('a forgotten helper PIN leads only to a backup, or to erasing after two confirmations', async () => {
     const { user, backend } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
     await user.click(screen.getByRole('button', { name: 'Forgot the helper PIN?' }));
+    expect(within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open a saved backup', 'Erase everything', 'Cancel']);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Erase everything' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Erase everything' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Yes, erase everything' }));
@@ -1268,22 +1285,23 @@ describe('helper gate', () => {
     const { user } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
     await openHelper(user);
-    expect(screen.getByRole('heading', { name: 'Helper setup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Peggy’s phone' })).toBeInTheDocument();
   });
 });
 
 describe('PIN settings', () => {
   async function toSettings(user: ReturnType<typeof userEvent.setup>) {
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /Settings and reset/ }));
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Opening the app/ }));
   }
 
   it('changes their PIN only when both entries match', async () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await toSettings(user);
-    await user.click(screen.getByRole('button', { name: 'Change their PIN' }));
+    await user.click(screen.getByRole('button', { name: 'Change their numbers' }));
     const dialog = screen.getByRole('dialog');
     await enterPin(user, '1111');
     await enterPin(user, '2222');
@@ -1295,7 +1313,7 @@ describe('PIN settings', () => {
     expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
 
     await toSettings(user);
-    await user.click(screen.getByRole('button', { name: 'Change their PIN' }));
+    await user.click(screen.getByRole('button', { name: 'Change their numbers' }));
     await enterPin(user, '9999');
     await enterPin(user, '9999');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -1311,9 +1329,9 @@ describe('PIN settings', () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await toSettings(user);
-    await user.click(screen.getByRole('switch', { name: 'Ask for a PIN to open RememberMe' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn off the PIN' }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Ask for a PIN to open RememberMe' })).toHaveAttribute('aria-checked', 'false'));
+    await user.click(screen.getByRole('radio', { name: /^Straight to Today/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open straight to Today' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Straight to Today/ })).toBeChecked());
     goToHash('/you');
     expect(screen.getByRole('button', { name: 'For my helper' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lock' })).not.toBeInTheDocument();
@@ -1333,10 +1351,11 @@ describe('backup and restore', () => {
       const { user } = await renderFresh();
       await quickSetup(user);
       await openHelper(user);
-      await enterPin(user, HELPER_PIN);
-      expect(await screen.findByText(/No backup yet/)).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: /Settings and reset/ }));
-      expect(screen.getByText('Last backup: never')).toBeInTheDocument();
+      await openGate(user);
+      expect(await screen.findByText('Everything is on this phone only.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Settings' }));
+      await user.click(screen.getByRole('button', { name: /^Backup and your PIN.*None yet/ }));
+      expect(screen.getByRole('heading', { name: 'None yet' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Save a backup' }));
       const dialog = screen.getByRole('dialog');
       await user.type(within(dialog).getByLabelText('Password'), 'short');
@@ -1351,20 +1370,20 @@ describe('backup and restore', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 4000 });
       expect(saved).not.toBeNull();
       expect(click).toHaveBeenCalled();
-      expect(screen.queryByText('Last backup: never')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'None yet' })).not.toBeInTheDocument();
       cleanup();
 
       // A new phone.
       const { user: user2 } = await renderFresh(new MemoryBackend());
-      await user2.click(screen.getByRole('button', { name: 'Restore from a backup' }));
+      await user2.click(screen.getByRole('button', { name: 'Bring back a backup' }));
       const restore = screen.getByRole('dialog');
       await user2.upload(within(restore).getByLabelText('Backup file'), new File([saved!], 'RememberMe-backup.fpbackup'));
-      await user2.type(within(restore).getByLabelText('Backup password'), 'wrong-password');
-      await user2.click(within(restore).getByRole('button', { name: 'Restore' }));
+      await user2.type(within(restore).getByLabelText('Its password'), 'wrong-password');
+      await user2.click(within(restore).getByRole('button', { name: 'Open it' }));
       expect(await within(restore).findByText("That password didn't open this backup.", {}, { timeout: 4000 })).toBeInTheDocument();
-      await user2.clear(within(restore).getByLabelText('Backup password'));
-      await user2.type(within(restore).getByLabelText('Backup password'), 'riverton-2026');
-      await user2.click(within(restore).getByRole('button', { name: 'Restore' }));
+      await user2.clear(within(restore).getByLabelText('Its password'));
+      await user2.type(within(restore).getByLabelText('Its password'), 'riverton-2026');
+      await user2.click(within(restore).getByRole('button', { name: 'Open it' }));
       expect(await screen.findByRole('heading', { name: /^Hello(?:, Peggy)?$/ }, { timeout: 4000 })).toBeInTheDocument();
       await enterPin(user2, '1357');
       expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
@@ -1375,10 +1394,13 @@ describe('backup and restore', () => {
   });
 
   it('the sample family offers no backup', async () => {
-    const { user } = await unlockToSetup();
-    expect(screen.queryByText(/No backup yet/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Settings and reset/ }));
+    await unlockToSetup();
     expect(screen.queryByRole('button', { name: 'Save a backup' })).not.toBeInTheDocument();
+    for (const path of ['/setup/backup', '/setup/again']) {
+      goToHash(path);
+      await screen.findByRole('button', { name: 'Back to Settings' });
+      expect(screen.queryByRole('button', { name: 'Save a backup' })).not.toBeInTheDocument();
+    }
   });
 });
 
@@ -1397,24 +1419,26 @@ describe('real-use presentation', () => {
     expect(screen.getByText('Made-up sample family')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Set up for real' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove the sample family' }));
-    expect(await screen.findByRole('heading', { name: 'Choose a helper PIN' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'First, choose your helper PIN' })).toBeInTheDocument();
     expect(await backend.getAll('contacts')).toEqual([]);
   });
 
   it('Settings no longer offers demo calls or the demo profile', async () => {
-    const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /Settings and reset/ }));
+    await unlockToSetup();
+    goToHash('/setup/reminders');
+    expect(await screen.findByRole('heading', { name: 'Reminders and calls' })).toBeInTheDocument();
     expect(screen.queryByText(/Demo call \(recommended/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Restore the demo profile/ })).not.toBeInTheDocument();
   });
 
-  it('Before unlock says when the lock is off', async () => {
+  it('What shows without the numbers says when there are none', async () => {
     const { user } = await renderFresh();
     await quickSetup(user, { pin: null });
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /Before unlock/ }));
-    expect(screen.getByText(/The lock is off, so nothing here is used right now/)).toBeInTheDocument();
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Without their numbers/ }));
+    expect(screen.getByText(/opens without numbers, so this isn’t used now/)).toBeInTheDocument();
   });
 });
 
@@ -1436,13 +1460,14 @@ describe('review fixes', () => {
     const { user } = await renderFresh(backend);
     await quickSetup(user);
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /Settings and reset/ }));
-    await user.click(screen.getByRole('button', { name: 'Restore a backup' }));
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'New phone, or start again' }));
+    await user.click(screen.getByRole('button', { name: 'Open a saved backup' }));
     const dialog = screen.getByRole('dialog');
     await user.upload(within(dialog).getByLabelText('Backup file'), new File([file], 'b.fpbackup'));
-    await user.type(within(dialog).getByLabelText('Backup password'), 'riverton-2026');
-    await user.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await user.type(within(dialog).getByLabelText('Its password'), 'riverton-2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Open it' }));
     backend.failMedia = true;
     await user.click(await screen.findByRole('button', { name: 'Replace with backup' }, { timeout: 4000 }));
     // Storage was cleared before the failure, so the app must not keep showing Ada.
@@ -1455,11 +1480,12 @@ describe('review fixes', () => {
       const { user } = await renderFresh();
       await quickSetup(user);
       await openHelper(user);
-      await enterPin(user, HELPER_PIN);
-      await user.click(await screen.findByRole('button', { name: /Settings and reset/ }));
+      await openGate(user);
+      await user.click(await screen.findByRole('button', { name: 'Settings' }));
+      await user.click(screen.getByRole('button', { name: /^Backup and your PIN/ }));
       vi.setSystemTime(Date.now() + 10 * 60_000);
-      await user.click(screen.getByRole('button', { name: 'Change helper PIN' }));
-      expect(screen.getByRole('heading', { name: 'Enter the helper PIN' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Your helper PIN/ }));
+      expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -1542,7 +1568,7 @@ describe('recording', () => {
 
     goToHash('/setup/memories/memory-beach');
     await user.click((await screen.findAllByRole('button', { name: /^Remove story from/ }))[0]);
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     expect(await storiesOf(backend, 'memory-beach')).toHaveLength(1);
   });
@@ -1568,9 +1594,11 @@ describe('recording', () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /About you/ }));
-    await user.click(screen.getByRole('button', { name: 'Record' }));
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Pages' }));
+    await user.click(screen.getByRole('button', { name: /^About Ada/ }));
+    await user.click(screen.getByRole('button', { name: 'Change Their own message' }));
+    await user.click(screen.getByRole('button', { name: 'Record it' }));
     expect(await screen.findByText(/Allow the microphone for this site in the browser's settings/)).toBeInTheDocument();
   });
 });
@@ -1602,12 +1630,15 @@ describe('lock-screen help (Android)', () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /Settings and reset/ }));
-    const toggle = () => screen.getByRole('switch', { name: 'Get help from the lock screen' });
-    // Notifications were refused right after setup, so it is off, with a note saying why.
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Opening the app/ }));
+    const toggle = () => screen.getByRole('switch', { name: 'Show “Tap for help”' });
+    // Notifications were refused right after setup, so it is off, and says why once it's tried again.
     await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'false'));
-    expect(screen.getByText(/allow notifications for RememberMe in the phone's settings/)).toBeInTheDocument();
+    await user.click(toggle());
+    expect(await screen.findByText(/allow notifications for RememberMe in the phone’s settings/)).toBeInTheDocument();
+    expect(toggle()).toHaveAttribute('aria-checked', 'false');
     lockHelp.grant = true;
     await user.click(toggle());
     await waitFor(() => expect(toggle()).toHaveAttribute('aria-checked', 'true'));
@@ -1627,7 +1658,7 @@ describe('lock-screen help (Android)', () => {
       goToHash(path);
       expect(screen.queryByRole('heading', { name: TODAY })).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: /^Hello(?:, Peggy)?$/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Helper setup' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /’s phone$|^Helper PIN$/ })).not.toBeInTheDocument();
     }
     goToHash('/help');
     await user.click(screen.getByRole('button', { name: 'Try my numbers again' }));
@@ -1638,10 +1669,10 @@ describe('lock-screen help (Android)', () => {
 describe("today's note", () => {
   afterEach(() => vi.useRealTimers());
 
-  async function openRoutineSetup(user: ReturnType<typeof userEvent.setup>) {
+  async function openNote(user: ReturnType<typeof userEvent.setup>) {
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /^My day/ }));
+    await openGate(user);
+    await user.click(await screen.findByRole('button', { name: 'Leave a note for today' }));
   }
 
   it('shows on Today, before unlock only when allowed, and goes away at its time', async () => {
@@ -1650,11 +1681,15 @@ describe("today's note", () => {
     const note = "You're at the dentist. Maya will drive you home.";
     const { user } = await renderFresh();
     await quickSetup(user);
-    await openRoutineSetup(user);
-    await user.type(screen.getByLabelText('A note for today'), note);
-    fireEvent.change(screen.getByLabelText('Show until'), { target: { value: '11:30' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    await openNote(user);
+    await user.type(screen.getByLabelText('Your note'), note);
+    // It mentions no time, so it lasts the day until the helper chooses one.
+    expect(screen.getByRole('radio', { name: 'The end of today' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /^A time you choose/ }));
+    fireEvent.change(screen.getByLabelText('What time?'), { target: { value: '11:30' } });
+    expect(screen.getByRole('radio', { name: /^11:30 this morning/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Leave the note' }));
+    await screen.findByText('Saved');
 
     goToHash('/today');
     expect(await screen.findByText(note)).toBeInTheDocument();
@@ -1665,10 +1700,10 @@ describe("today's note", () => {
 
     await user.click(screen.getByRole('button', { name: 'Try my numbers again' }));
     await enterPin(user, '1357');
-    await openRoutineSetup(user);
-    await user.click(screen.getByRole('switch', { name: 'Show before unlock: note for today' }));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    await openNote(user);
+    await user.click(screen.getByRole('switch', { name: 'Show it without their numbers' }));
+    await user.click(screen.getByRole('button', { name: 'Save the note' }));
+    await screen.findByText('Saved');
     goToHash('/today');
     await lockNow(user);
     await user.click(screen.getByRole('button', { name: 'I need help' }));
@@ -1681,29 +1716,32 @@ describe("today's note", () => {
     expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
-  it('stays ended when the My day page is saved again later', async () => {
+  it('ends at the time it mentions, and stays ended when something else is saved later', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 14, 9, 0));
     const { user } = await renderFresh();
     await quickSetup(user);
-    await openRoutineSetup(user);
-    await user.type(screen.getByLabelText('A note for today'), 'Maya is coming at 11.');
-    fireEvent.change(screen.getByLabelText('Show until'), { target: { value: '11:30' } });
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    await openNote(user);
+    await user.type(screen.getByLabelText('Your note'), 'Maya is coming at 11:30.');
+    expect(screen.getByRole('radio', { name: /^11:30 this morning/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Leave the note' }));
+    await screen.findByText('Saved');
+    goToHash('/today');
+    expect(await screen.findByText('Maya is coming at 11:30.')).toBeInTheDocument();
 
-    // At noon the helper edits something else on the page and saves.
+    // At noon the helper changes something else about the day.
     vi.setSystemTime(new Date(2026, 10, 14, 12, 0));
-    // Hours later the helper window has closed, so the helper PIN is asked again.
-    goToHash('/setup/routine');
-    await enterPin(user, HELPER_PIN);
-    expect(await screen.findByText(/This note ended at/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Reminder for the locked screen'), 'Lunch at noon');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    goToHash('/setup/note');
+    await openGate(user);
+    // The old note is gone, and a new one starts empty.
+    expect(await screen.findByLabelText('Your note')).toHaveValue('');
+    goToHash('/setup/routine/reminder');
+    await user.type(await screen.findByLabelText('The reminder'), 'Lunch at noon');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
     goToHash('/today');
     expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
-    expect(screen.queryByText('Maya is coming at 11.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Maya is coming at 11:30.')).not.toBeInTheDocument();
   });
 });
 
@@ -1794,9 +1832,8 @@ describe('"I need…" board', () => {
   it('while locked, offers no call unless a helper has allowed one', async () => {
     const { user } = await unlockToSetup();
     goToHash('/setup/privacy');
-    await user.click(await screen.findByRole('button', { name: 'Stop showing everything' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Stop showing/ }));
-    await waitFor(() => expect(screen.getByText(/Nothing is shown before unlock/)).toBeInTheDocument());
+    await user.click(await screen.findByRole('radio', { name: /^Nothing personal/ }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Nothing personal/ })).toBeChecked());
     goToHash('/needs?from=today');
     await user.click(screen.getByRole('button', { name: 'Please help me' }));
     expect(screen.getByRole('button', { name: 'Call Maya' })).toBeInTheDocument();
@@ -1831,8 +1868,8 @@ describe('"I need…" board', () => {
 
   it('keeps the need visible with sound off', async () => {
     const { user } = await unlockToSetup();
-    goToHash('/setup/settings');
-    const toggle = screen.getByRole('switch', { name: 'Show “Read it to me” buttons' });
+    goToHash('/setup/words');
+    const toggle = screen.getByRole('switch', { name: 'Read aloud buttons' });
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     goToHash('/needs?from=today');
@@ -1863,19 +1900,17 @@ describe('"Help me tell someone" card', () => {
     await user.click(screen.getByRole('button', { name: 'Try my numbers again' }));
     await enterPin(user, '1357');
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /^Help card/ }));
-    // Nobody to call yet, so that switch can't be turned on.
-    expect(screen.getByRole('switch', { name: 'Who to call' })).toBeDisabled();
-    await user.type(screen.getByLabelText('Message'), 'I live nearby and I am lost.');
-    await user.click(screen.getByRole('switch', { name: 'Their name' }));
-    expect(screen.getByText('My name is Ada.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
-
-    // Before unlock lists it.
-    goToHash('/setup/privacy');
-    expect(screen.getByRole('switch', { name: 'Show before unlock: Help card: their name' })).toHaveAttribute('aria-checked', 'true');
+    await openGate(user);
+    goToHash('/setup/card');
+    await user.type(screen.getByLabelText('The words'), 'I live nearby and I am lost.');
+    expect(screen.queryByText('My name is Ada.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
+    goToHash('/setup/privacy/each');
+    // Nobody to call yet, so only the name can be turned on.
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    await user.click(screen.getByRole('switch', { name: 'Ada' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Ada' })).toHaveAttribute('aria-checked', 'true'));
 
     goToHash('/today');
     await lockNow(user);
@@ -1894,15 +1929,15 @@ describe('"Help me tell someone" card', () => {
     expect(screen.getByText(/^Please call/)).toHaveTextContent('Please call my daughter Maya');
   });
 
-  it('Stop showing everything also clears the card message', async () => {
+  it('Nothing personal also clears the message a helper wrote, once they say yes', async () => {
     const { user, backend } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /^Help card/ }));
-    await user.type(screen.getByLabelText('Message'), 'Please help me find Maya.');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    goToHash('/setup/card');
+    await user.type(screen.getByLabelText('The words'), 'Please help me find Maya.');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
     goToHash('/setup/privacy');
-    await user.click(screen.getByRole('button', { name: 'Stop showing everything' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop showing everything' }));
+    await user.click(screen.getByRole('radio', { name: /^Nothing personal/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Show nothing personal' }));
     await waitFor(async () =>
       expect((await backend.getKV<{ helpCard: { message: string; name: boolean } }>('approvals'))?.helpCard).toEqual({
         message: '',
@@ -1916,45 +1951,54 @@ describe('"Help me tell someone" card', () => {
 
 describe('help card privacy (review fixes)', () => {
   async function saveAndWait(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
   }
 
   it("turns a card item off when its value is cleared, so a new value isn't shared", async () => {
     const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /^Help card/ }));
-    await user.click(screen.getByRole('switch', { name: 'Home address' }));
+    goToHash('/setup/privacy/each');
+    await user.click(screen.getByRole('switch', { name: 'Address' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Address' })).toHaveAttribute('aria-checked', 'true'));
+    goToHash('/setup/home/address');
+    await user.clear(screen.getByLabelText('The full address'));
     await saveAndWait(user);
-    goToHash('/setup/home');
-    await user.clear(screen.getByLabelText('Full address'));
-    await saveAndWait(user);
-    await user.type(screen.getByLabelText('Full address'), '3 Oak Road');
+    await user.click(screen.getByRole('button', { name: 'Change Address' }));
+    await user.type(screen.getByLabelText('The full address'), '3 Oak Road');
     await saveAndWait(user);
     goToHash('/card');
     expect(screen.getByRole('heading', { name: DEFAULT_HELP_MESSAGE })).toBeInTheDocument();
     expect(screen.queryByText(/I live at/)).not.toBeInTheDocument();
   });
 
-  it('the Home page no longer promises the address never shows before unlock', async () => {
+  it('says truthfully whether the address shows', async () => {
     const { user } = await unlockToSetup();
-    await user.click(screen.getByRole('button', { name: /^Home/ }));
-    expect(screen.queryByText(/never shown before unlock/)).not.toBeInTheDocument();
-    expect(screen.getByText(/only on the help card/)).toBeInTheDocument();
+    goToHash('/setup/privacy');
+    expect(screen.getByText(/Her address stays hidden/)).toBeInTheDocument();
+    goToHash('/setup/privacy/each');
+    await user.click(screen.getByRole('switch', { name: 'Address' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Address' })).toHaveAttribute('aria-checked', 'true'));
+    goToHash('/setup/privacy');
+    expect(await screen.findByText(/Her address shows on her help message/)).toBeInTheDocument();
   });
 
-  it('lists a custom card message on the Before unlock page', async () => {
+  it('never calls it "nothing personal" while a message the helper wrote shows', async () => {
     const { user } = await renderFresh();
     await quickSetup(user);
     await openHelper(user);
-    await enterPin(user, HELPER_PIN);
-    await user.click(await screen.findByRole('button', { name: /^Help card/ }));
-    await user.type(screen.getByLabelText('Message'), 'Call Maya on 07700 900123');
-    await saveAndWait(user);
+    await openGate(user);
     goToHash('/setup/privacy');
-    const message = screen.getByRole('switch', { name: 'Show before unlock: Help card: your message' });
-    expect(message).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByText(/Nothing is shown before unlock/)).not.toBeInTheDocument();
-    await user.click(message);
-    await waitFor(() => expect(screen.getByText(/Nothing is shown before unlock/)).toBeInTheDocument());
+    const nothing = () => screen.getByRole('radio', { name: /^Nothing personal/ });
+    expect(nothing()).toBeChecked();
+    goToHash('/setup/card');
+    await user.type(screen.getByLabelText('The words'), 'Call Maya on 07700 900123');
+    await saveAndWait(user);
+    goToHash('/setup/privacy/each');
+    expect(screen.getByText('Their help message always shows, in the words you wrote.')).toBeInTheDocument();
+    goToHash('/setup/privacy');
+    expect(nothing()).not.toBeChecked();
+    await user.click(nothing());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Show nothing personal' }));
+    await waitFor(() => expect(nothing()).toBeChecked());
   });
 });

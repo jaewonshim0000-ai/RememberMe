@@ -99,14 +99,16 @@ describe('What helps', () => {
     const { user } = await renderSample();
     await unlock(user);
     goToHash('/setup/insights');
-    await screen.findByRole('heading', { name: 'What helps' });
-    const bars = screen.getByRole('list', { name: /each tool.*last 30 days/ });
+    await screen.findByRole('heading', { name: 'Music helps Peggy most' });
+    const bars = screen.getByRole('list', { name: 'Times each one had just been used, last 30 days' });
+    expect(within(bars).getAllByRole('listitem')).toHaveLength(4);
     expect(within(bars).getAllByRole('listitem')[0]).toHaveTextContent('Music');
-    expect(within(screen.getByRole('list', { name: /per week, last 8 weeks/ })).getAllByRole('listitem')[7]).toHaveTextContent(/Week of .*: \d+ times?$/);
+    await user.click(screen.getByText('More about the taps'));
+    expect(within(screen.getByRole('list', { name: /each week, last 8 weeks/ })).getAllByRole('listitem')[7]).toHaveTextContent(/Week of .*: \d+ times?$/);
     expect(within(screen.getByRole('list', { name: /part of the day/ })).getAllByRole('listitem').map((l) => l.querySelector('.hbar-label')!.textContent)).toEqual(['Morning', 'Afternoon', 'Evening', 'Night']);
-    expect(screen.getByText('Their Help page now says “Music has helped before”.')).toBeInTheDocument();
+    expect(screen.getByText('Her Help page now says “Music has helped before”.')).toBeInTheDocument();
     expect(screen.getByText('Worth checking in')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ask Claude for a summary' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeInTheDocument();
   });
 });
 
@@ -392,9 +394,9 @@ describe('Have a chat', () => {
     goToHash('/enjoy');
     expect(await screen.findByRole('button', { name: 'Chat' })).toBeInTheDocument();
     goToHash('/setup/chat');
-    await user.click(await screen.findByRole('switch', { name: 'Turn on Have a chat' }));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    const toggle = await screen.findByRole('switch', { name: 'Let Peggy chat' });
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     goToHash('/enjoy');
     await screen.findByRole('heading', { name: 'What shall we do?' });
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();

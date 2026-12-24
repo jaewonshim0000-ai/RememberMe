@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { Camera, Mic, Plus, Square, Trash2, Upload } from 'lucide-react';
+import { Camera, Mic, Plus, Square, Trash2 } from 'lucide-react';
 import { MAX_AUDIO_BYTES, prepareImage, recordingSupported } from '../lib/media';
 import { useStore } from '../lib/store';
-import { dayName, WEEK } from '../lib/schedule';
+import { dayKey, dayName, WEEK } from '../lib/schedule';
 import type { AudioRef, Days, PhotoRef } from '../lib/types';
 import { Photo } from './Photo';
 import { AudioButton } from './Sound';
@@ -42,35 +42,73 @@ function LineInput({ onChange, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAr
   );
 }
 
-/** Which days something happens on. Choosing none, or all seven, means every day. */
-export function DaysField({ days, what, onChange }: { days: Days | undefined; what: string; onChange: (days: Days | undefined) => void }) {
+/** A short choice that is on or off. */
+function Chip({ on, onClick, label, children }: { on: boolean; onClick: () => void; label?: string; children: ReactNode }) {
+  return (
+    <button type="button" className="segment" aria-pressed={on} aria-label={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+/** Which days something happens on. Choosing none, or all seven, means every day. With `once`, it can be for today only. */
+export function DaysField({
+  days,
+  date,
+  what,
+  once = false,
+  onChange,
+}: {
+  days: Days | undefined;
+  date?: string;
+  what: string;
+  once?: boolean;
+  onChange: (when: { days: Days | undefined; date: string | undefined }) => void;
+}) {
+  const id = useId();
+  const [choosing, setChoosing] = useState(!!days?.length);
   const chosen = days ?? [];
   const toggle = (day: number) => {
     const next = WEEK.filter((d) => (d === day ? !chosen.includes(d) : chosen.includes(d)));
-    onChange(next.length === 0 || next.length === WEEK.length ? undefined : next);
+    onChange({ days: next.length === 0 || next.length === WEEK.length ? undefined : next, date: undefined });
+  };
+  const pick = (value: string | undefined) => {
+    setChoosing(false);
+    onChange({ days: undefined, date: value });
   };
   return (
-    <div className="field">
-      <p className="field-label" aria-hidden>
-        Which days
+    <div className="field days-field">
+      <p className="field-label" id={id}>
+        Which days?
       </p>
-      <div className="segmented days-grid" role="group" aria-label={`Days for ${what}`}>
-        <button type="button" className="segment" aria-pressed={!chosen.length} onClick={() => onChange(undefined)}>
+      <div className="segmented" role="group" aria-label={`Days for ${what}`}>
+        <Chip on={!choosing && !date} onClick={() => pick(undefined)}>
           Every day
-        </button>
-        {WEEK.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className="segment"
-            aria-pressed={chosen.includes(d)}
-            aria-label={dayName(d, 'long')}
-            onClick={() => toggle(d)}
-          >
-            {dayName(d, 'short')}
-          </button>
-        ))}
+        </Chip>
+        {once ? (
+          <Chip on={!choosing && !!date} onClick={() => pick(dayKey(new Date()))}>
+            Just today
+          </Chip>
+        ) : null}
+        <Chip
+          on={choosing}
+          onClick={() => {
+            setChoosing(true);
+            onChange({ days, date: undefined });
+          }}
+        >
+          Choose days
+        </Chip>
       </div>
+      {choosing ? (
+        <div className="segmented days-grid" role="group" aria-label="The days">
+          {WEEK.map((d) => (
+            <Chip key={d} on={chosen.includes(d)} label={dayName(d, 'long')} onClick={() => toggle(d)}>
+              {dayName(d, 'short')}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -95,15 +133,9 @@ export function ChoiceField({
       </p>
       <div className="segmented" role="group" aria-labelledby={id}>
         {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            className="segment"
-            aria-pressed={chosen.includes(o.id)}
-            onClick={() => onChange(chosen.includes(o.id) ? chosen.filter((x) => x !== o.id) : [...chosen, o.id])}
-          >
+          <Chip key={o.id} on={chosen.includes(o.id)} onClick={() => onChange(chosen.includes(o.id) ? chosen.filter((x) => x !== o.id) : [...chosen, o.id])}>
             {o.label}
-          </button>
+          </Chip>
         ))}
       </div>
     </div>
@@ -236,7 +268,8 @@ export function PhotoField({
   kind = 'scene',
   defaultAlt,
   name,
-  children,
+  hint,
+  bare = false,
 }: {
   label: string;
   value: PhotoRef | null;
@@ -244,8 +277,9 @@ export function PhotoField({
   kind?: 'person' | 'scene';
   defaultAlt: string;
   name?: string;
-  /** Extra controls such as a Show before unlock switch. */
-  children?: ReactNode;
+  hint?: ReactNode;
+  /** The words above it are only for screen readers: the picture and its button say enough. */
+  bare?: boolean;
 }) {
   const { addMedia } = useStore();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -271,27 +305,14 @@ export function PhotoField({
 
   return (
     <fieldset className="field fieldset">
-      <legend className="field-label">{label}</legend>
+      <legend className={bare ? 'sr-only' : undefined}>{label}</legend>
+      {hint ? <p className="field-hint">{hint}</p> : null}
       <div className={`photo-field photo-field-${kind}`}>
-        <Photo photo={value} kind={kind} name={name} className={kind === 'person' ? 'photo-avatar-lg' : 'photo-thumb'} />
-        <div className="photo-field-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-md"
-            aria-label={value && !busy ? 'Change photo' : undefined}
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-          >
-            {value ? <Camera size={22} strokeWidth={2.5} aria-hidden /> : <Upload size={22} strokeWidth={2.5} aria-hidden />}
-            <span>{busy ? 'Adding…' : value ? 'Change' : 'Choose photo'}</span>
-          </button>
-          {value ? (
-            <button type="button" className="btn btn-quiet btn-md" aria-label="Remove photo" onClick={() => onChange(null)}>
-              <Trash2 size={22} strokeWidth={2.5} aria-hidden />
-              <span>Remove</span>
-            </button>
-          ) : null}
-        </div>
+        <Photo photo={value} kind={kind} name={name} className={kind === 'person' ? 'photo-round' : 'photo-thumb'} />
+        <button type="button" className="btn btn-secondary btn-lg" onClick={() => inputRef.current?.click()} disabled={busy}>
+          <Camera size={24} strokeWidth={2.4} aria-hidden />
+          <span>{busy ? 'Adding…' : value ? 'Change photo' : 'Add a photo'}</span>
+        </button>
       </div>
       <input
         ref={inputRef}
@@ -308,14 +329,23 @@ export function PhotoField({
         </p>
       ) : null}
       {value ? (
-        <div className="field">
-          <label className="field-label-sm" htmlFor={altId}>
-            Describe the photo in words
-          </label>
-          <LineInput id={altId} value={value.alt} maxLength={200} onChange={(alt) => onChange({ ...value, alt })} />
-        </div>
+        <details className="fold photo-more">
+          <summary>Describe or remove the photo</summary>
+          <div className="edit-fold-body">
+            <div className="field">
+              <label className="field-label" htmlFor={altId}>
+                The photo in words
+              </label>
+              <p className="field-hint">Read aloud to anyone who can’t see it.</p>
+              <LineInput id={altId} value={value.alt} maxLength={200} onChange={(alt) => onChange({ ...value, alt })} />
+            </div>
+            <button type="button" className="btn btn-quiet btn-md" onClick={() => onChange(null)}>
+              <Trash2 size={22} strokeWidth={2.5} aria-hidden />
+              <span>Remove photo</span>
+            </button>
+          </div>
+        </details>
       ) : null}
-      {children}
     </fieldset>
   );
 }
@@ -325,17 +355,18 @@ export function AudioField({
   label,
   value,
   onChange,
-  children,
-  transcriptLabel = 'Words in the recording',
+  hint,
+  transcriptLabel = 'The words, for reading',
   maxBytes = MAX_AUDIO_BYTES,
   maxSeconds = DEFAULT_MAX_RECORDING_SECONDS,
-  chooseLabel = 'Choose audio file',
+  chooseLabel = 'Choose a sound file',
   noun = 'recording',
 }: {
   label: string;
   value: AudioRef | null;
   onChange: (v: AudioRef | null) => void;
-  children?: ReactNode;
+  /** What to say, or what it's for. */
+  hint?: ReactNode;
   transcriptLabel?: string;
   maxBytes?: number;
   maxSeconds?: number;
@@ -364,13 +395,14 @@ export function AudioField({
   };
 
   return (
-    <fieldset className="field fieldset">
-      <legend className="field-label">{label}</legend>
+    <fieldset className="field fieldset audio-field">
+      <legend>{label}</legend>
+      {hint ? <p className="field-hint">{hint}</p> : null}
       {value ? (
         <>
           <AudioButton audio={value} label={`Play ${noun}`} showTranscript={false} />
           <div className="field">
-            <label className="field-label-sm" htmlFor={transcriptId}>
+            <label className="field-label" htmlFor={transcriptId}>
               {transcriptLabel}
             </label>
             <textarea
@@ -393,24 +425,23 @@ export function AudioField({
           <span>
             Recording… {seconds}s of {maxSeconds}s
           </span>
-          <button type="button" className="btn btn-danger btn-md" onClick={stop}>
+          <button type="button" className="btn btn-danger btn-lg btn-block" onClick={stop}>
             <Square size={22} strokeWidth={2.5} aria-hidden />
             <span>Stop</span>
           </button>
         </div>
       ) : (
-        <div className="button-row">
+        <>
           {recordingSupported() ? (
-            <button type="button" className="btn btn-secondary btn-md" onClick={start} disabled={busy}>
-              <Mic size={22} strokeWidth={2.5} aria-hidden />
-              <span>Record</span>
+            <button type="button" className="btn btn-secondary btn-lg btn-block" onClick={start} disabled={busy}>
+              <Mic size={24} strokeWidth={2.4} aria-hidden />
+              <span>Record it</span>
             </button>
           ) : null}
-          <button type="button" className="btn btn-secondary btn-md" onClick={() => inputRef.current?.click()} disabled={busy}>
-            <Upload size={22} strokeWidth={2.5} aria-hidden />
-            <span>{busy ? 'Adding…' : chooseLabel}</span>
+          <button type="button" className="h-link" onClick={() => inputRef.current?.click()} disabled={busy}>
+            {busy ? 'Adding…' : chooseLabel}
           </button>
-        </div>
+        </>
       )}
       <input
         ref={inputRef}
@@ -426,7 +457,6 @@ export function AudioField({
           {error}
         </p>
       ) : null}
-      {children}
     </fieldset>
   );
 }

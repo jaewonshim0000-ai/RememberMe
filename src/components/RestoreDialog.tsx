@@ -1,5 +1,4 @@
 import { useId, useState } from 'react';
-import { Upload } from 'lucide-react';
 import { BackupError, decodeBackup, type BackupContents } from '../lib/backup';
 import { persistStorage } from '../lib/db';
 import { useStore } from '../lib/store';
@@ -37,7 +36,7 @@ export function RestoreDialog({
       onRestored();
     } catch {
       setReady(null);
-      setError("The backup couldn't be restored. Please try again.");
+      setError('The backup couldn’t be opened. Please try again.');
       setBusy(false);
     }
   };
@@ -55,7 +54,7 @@ export function RestoreDialog({
       if (confirmReplace) setReady(contents);
       else await apply(contents);
     } catch (e) {
-      setError(e instanceof BackupError ? e.message : "This backup couldn't be opened.");
+      setError(e instanceof BackupError ? e.message : 'This backup couldn’t be opened.');
       setBusy(false);
     }
   };
@@ -64,7 +63,7 @@ export function RestoreDialog({
     return (
       <ConfirmDialog
         title="Replace everything on this phone?"
-        body={<p>Everything in RememberMe on this phone will be replaced with this backup. This can't be undone.</p>}
+        body={<p>Everything in RememberMe on this phone will be replaced with this backup. This can’t be undone.</p>}
         confirmLabel="Replace with backup"
         danger
         onCancel={onClose}
@@ -74,15 +73,15 @@ export function RestoreDialog({
   }
 
   return (
-    <Modal title="Restore from a backup" onClose={onClose}>
-      <div className="modal-body stack stack-sm">
+    <Modal title="Open a saved backup" onClose={onClose}>
+      <div className="modal-body">
         <div className="field">
           <label className="field-label" htmlFor={fileId}>
             Backup file
           </label>
           <input id={fileId} type="file" className="input" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </div>
-        <TextField label="Backup password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <TextField label="Its password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
         {error ? (
           <div role="alert">
             <Notice tone="warn">{error}</Notice>
@@ -90,8 +89,8 @@ export function RestoreDialog({
         ) : null}
       </div>
       <div className="modal-actions">
-        <Button variant="primary" icon={Upload} onClick={() => void open()} disabled={busy}>
-          {busy ? 'Opening…' : 'Restore'}
+        <Button variant="primary" onClick={() => void open()} disabled={busy}>
+          {busy ? 'Opening…' : 'Open it'}
         </Button>
         <Button onClick={onClose}>Cancel</Button>
       </div>

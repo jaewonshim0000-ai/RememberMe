@@ -43,6 +43,7 @@ export function demoAppData(): AppData {
   return {
     profile: {
       preferredName: 'Peggy',
+      pronoun: 'she',
       photo: { id: 'demo-peggy', alt: 'Peggy smiling, with short grey hair, round glasses and a pearl necklace' },
       intro: "I'm Peggy. I live at home with my cat, Biscuit. I taught piano for thirty years.",
       details: [

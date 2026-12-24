@@ -1,313 +1,194 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Clock, Eye, EyeOff, IdCard, ShieldCheck } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { CalendarClock, Eye, House, Lock, MapPin, MessageSquareText, Mic, Phone, UserRound, Volume2, type LucideIcon } from 'lucide-react';
+import { useNav } from '../../app/nav';
 import { ConfirmDialog } from '../../components/Modal';
 import { Photo } from '../../components/Photo';
 import { Switch } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
 import { emptyApprovals } from '../../lib/defaults';
+import { lockHelpAvailable } from '../../lib/lockHelp';
 import { helpCardContact, isPreviewEmpty } from '../../lib/preview';
+import { BASICS, ownHelpMessage, setShowing, showing, SHOWS, type ShowId } from '../../lib/shows';
 import { useStore } from '../../lib/store';
-import type { Approvals, PhotoRef } from '../../lib/types';
-import { sortContacts } from '../companion/FamilyViews';
-import { CallPermission } from './CallPermission';
-import { LockedPreviewModal, SetupPage } from './common';
+import type { AppData, PhotoRef } from '../../lib/types';
+import { listWords, quote, sentence, whoIs } from '../../lib/who';
+import { Choices, HelperPage, Lead, LockedPreviewModal, useSaver, useWho, type Shade } from './common';
 
-/** A short quote of a saved value, e.g. “My front door is blue…”. */
-function quote(value: string, max = 24): string {
-  const t = value.trim();
-  if (t.length <= max) return `“${t}”`;
-  const cut = t.slice(0, max + 1);
-  const atWord = cut.lastIndexOf(' ') > max / 2 ? cut.slice(0, cut.lastIndexOf(' ')) : t.slice(0, max);
-  return `“${atWord.replace(/[\s,.;:!?-]+$/, '')}…”`;
+/** The person a Call button rings, by name, for "Maya" and "Maya’s message". */
+const callName = (data: AppData) => helpCardContact(data)?.name.trim() || 'Someone to call';
+
+interface Thing {
+  name: string;
+  about: string;
+  photo?: PhotoRef | null;
+  icon: LucideIcon;
+  shade: Shade;
 }
 
-/**
- * Everything that could show before unlock, each with its own switch. A
- * switch only turns on when there is something saved to show, and each change
- * is saved straight away.
- */
+/** How each thing that can show is named, pictured and described. */
+function thing(data: AppData, id: ShowId): Thing {
+  const who = whoIs(data.profile);
+  const { words } = showing(data, id);
+  // A name always comes with a photo or a Call button, so it goes without saying.
+  const main = words.filter((w) => w === 'photo' || w === 'Call button');
+  const parts = sentence(listWords(id === 'contact' && main.length ? main : words));
+  switch (id) {
+    case 'you':
+      return { name: who.Name, about: parts, photo: data.profile.photo, icon: UserRound, shade: 'purple' };
+    case 'home':
+      return { name: 'Home', about: parts, photo: data.home.photo, icon: House, shade: 'blue' };
+    case 'contact':
+      return { name: callName(data), about: parts, photo: helpCardContact(data)?.photo, icon: Phone, shade: 'orange' };
+    case 'voice':
+      return { name: `${callName(data)}’s message`, about: 'Recorded voice', icon: Volume2, shade: 'orange' };
+    case 'own':
+      return { name: `${who.Their} own message`, about: 'Recorded voice', icon: Mic, shade: 'purple' };
+    case 'day':
+      return { name: 'Today’s reminder', about: quote(data.schedule.lockedCue), icon: CalendarClock, shade: 'green' };
+    case 'note':
+      return { name: 'Today’s note', about: quote(data.schedule.note?.text ?? ''), icon: MessageSquareText, shade: 'yellow' };
+    case 'address':
+      return { name: 'Address', about: `On ${who.their} help message`, icon: MapPin, shade: 'blue' };
+  }
+}
+
+/** "Name, home and Maya", for the row that leads here. */
+export function shownWords(data: AppData): string {
+  const on = SHOWS.filter((id) => showing(data, id).on);
+  if (!on.length) return 'Nothing personal';
+  const words = on.map((id) => (id === 'you' ? 'name' : id === 'home' ? 'home' : id === 'contact' ? callName(data) : null)).filter((w): w is string => !!w);
+  const more = on.length - words.length;
+  return sentence(words.length ? listWords(words) : `${more} ${more === 1 ? 'thing' : 'things'}`);
+}
+
+/** The two answers most families want, with a picture of what they mean. */
 export function SetupPrivacy() {
-  const { data, preview, save } = useStore();
-  const [confirmAll, setConfirmAll] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [lastChange, setLastChange] = useState<string | null>(null);
-  const a = data.approvals;
-  const name = data.profile.preferredName.trim();
-  const p = data.profile;
-  const home = data.home;
-  const cue = home.cue.trim();
-  const address = home.address.trim();
-  const lockedCue = data.schedule.lockedCue.trim();
-  const noteText = data.schedule.note?.text.trim() ?? '';
-  // The person shown in Family: the one already chosen, else the first in the list.
-  const chosen = data.contacts.find((c) => c.id === a.contact.id) ?? sortContacts(data.contacts)[0];
-  const cardWho = helpCardContact(data);
+  const { data, preview } = useStore();
+  const { navigate } = useNav();
+  const { problem, run } = useSaver();
+  const who = useWho();
+  const [confirming, setConfirming] = useState(false);
+  const basics = BASICS.filter((id) => showing(data, id).saved);
+  const also = SHOWS.filter((id) => !BASICS.includes(id) && showing(data, id).on);
+  const empty = isPreviewEmpty(preview);
+  const chosen = empty ? 'nothing' : basics.length && basics.every((id) => showing(data, id).on) ? 'basics' : null;
+  const callable = callName(data);
+  const basicWords = basics.map((id) => (id === 'you' ? `${who.their} name` : id === 'home' ? 'home' : `calling ${callable}`));
 
-  const apply = async (what: string, on: boolean, change: (x: Approvals) => Approvals) => {
-    try {
-      await save((current) => ({ approvals: change(current.approvals) }));
-      setProblem(null);
-      setLastChange(`${what} is ${on ? 'now' : 'no longer'} shown before unlock.`);
-    } catch {
-      setProblem("That change couldn't be saved. Please try again.");
-    }
+  const nothing = () => void run({ approvals: emptyApprovals() });
+  const tile = (id: ShowId, label: string): { id: ShowId; label: string; photo: PhotoRef | null | undefined; Icon: LucideIcon } => {
+    const t = thing(data, id);
+    return { id, label, photo: t.photo, Icon: t.icon };
   };
-
-  const setContact = (field: 'name' | 'relationship' | 'photo' | 'call' | 'voice', on: boolean, what: string) => {
-    if (!chosen) return;
-    void apply(what, on, (x) => {
-      const base = x.contact.id === chosen.id ? x.contact : { ...emptyApprovals().contact, id: chosen.id };
-      const next = { ...base, id: chosen.id, [field]: on };
-      const anyOn = next.name || next.relationship || next.photo || next.call || next.voice;
-      return { ...x, contact: anyOn ? next : emptyApprovals().contact };
-    });
+  const tiles = [tile('you', `${who.Their} name`), tile('home', 'Home'), tile('contact', showing(data, 'contact').saved ? `Call ${callable}` : 'Someone to call')];
+  // A photo only shows here when the photo itself does.
+  const photoShows: Partial<Record<ShowId, boolean>> = {
+    you: data.approvals.youPhoto,
+    home: data.approvals.homePhoto,
+    contact: data.approvals.contact.photo && data.approvals.contact.id === helpCardContact(data)?.id,
   };
-
-  const contactOn = (field: 'name' | 'relationship' | 'photo' | 'call' | 'voice') => !!chosen && a.contact.id === chosen.id && a.contact[field];
 
   return (
-    <SetupPage
-      title="Before unlock"
-      sub={`What anyone holding the phone can see without the PIN. Every switch starts off. Turn on only what ${name ? `${name} is` : 'they are'} happy to share.`}
-    >
-      <p className="sr-only" role="status">
-        {lastChange ?? ''}
-      </p>
-      {problem ? <Notice tone="warn">{problem}</Notice> : null}
+    <HelperPage title={`What shows without ${who.their} numbers?`} look="question" back={{ words: 'Settings', path: '/setup/settings' }} tab="settings" problem={problem}>
       {!data.security.lockEnabled ? (
-        <Notice icon={ShieldCheck}>The lock is off, so nothing here is used right now. Turn the PIN on in Settings to use it.</Notice>
-      ) : null}
-      {preview.contact?.call || preview.helpCard.contact?.call ? <CallPermission /> : null}
-      {isPreviewEmpty(preview) ? (
-        <Notice tone="ok" icon={ShieldCheck}>
-          Nothing is shown before unlock. The locked help screen still shows the four buttons, each with a short note.
+        <Notice>
+          {lockHelpAvailable() && data.security.lockHelp
+            ? 'RememberMe opens without numbers. This is what still shows from the phone’s lock screen.'
+            : `RememberMe opens without numbers, so this isn’t used now. It will be if ${who.they} ${who.verb('use', 'uses')} numbers again.`}
         </Notice>
       ) : null}
-
-      <Group title="You" photo={p.photo}>
-        <Row
-          label="Their name"
-          what="their name"
-          checked={a.youName && !!name}
-          disabled={!name}
-          onChange={(on) => apply('Their name', on, (x) => ({ ...x, youName: on }))}
-        />
-        <Row
-          label="Their photo"
-          what="their photo"
-          checked={a.youPhoto && !!p.photo}
-          disabled={!p.photo}
-          onChange={(on) => apply('Their photo', on, (x) => ({ ...x, youPhoto: on }))}
-        />
-        <Row
-          label="Their voice message"
-          what="their voice message"
-          checked={a.youVoice && !!p.voice}
-          disabled={!p.voice}
-          onChange={(on) => apply('Their voice message', on, (x) => ({ ...x, youVoice: on }))}
-        />
-      </Group>
-
-      <Group title="Home" photo={home.photo}>
-        <Row
-          label="Home photo"
-          what="home photo"
-          checked={a.homePhoto && !!home.photo}
-          disabled={!home.photo}
-          onChange={(on) => apply('Home photo', on, (x) => ({ ...x, homePhoto: on }))}
-        />
-        <Row
-          label={cue ? quote(cue) : 'Landmark cue'}
-          what="landmark cue"
-          checked={a.homeCue && !!cue}
-          disabled={!cue}
-          onChange={(on) => apply('Landmark cue', on, (x) => ({ ...x, homeCue: on }))}
-        />
-        <p className="privacy-note">The full address stays private until unlock, unless you add it to the help card below.</p>
-      </Group>
-
-      <Group title={chosen ? `Family · ${chosen.name.trim() || 'Unnamed'}` : 'Family'} photo={chosen?.photo ?? null}>
-        {chosen ? (
-          <>
-            <Row
-              label="Name"
-              what={`${chosen.name.trim() || 'their'} name`}
-              checked={contactOn('name') && !!chosen.name.trim()}
-              disabled={!chosen.name.trim()}
-              onChange={(on) => setContact('name', on, 'Name')}
-            />
-            <Row
-              label={chosen.relationship.trim() ? quote(chosen.relationship) : 'Relationship'}
-              what="relationship"
-              checked={contactOn('relationship') && !!chosen.relationship.trim()}
-              disabled={!chosen.relationship.trim()}
-              onChange={(on) => setContact('relationship', on, 'Relationship')}
-            />
-            <Row
-              label="Photo"
-              what={`${chosen.name.trim() || 'their'} photo`}
-              checked={contactOn('photo') && !!chosen.photo}
-              disabled={!chosen.photo}
-              onChange={(on) => setContact('photo', on, 'Photo')}
-            />
-            <Row
-              label="Call button"
-              what="a call button"
-              description={
-                data.prefs.callMode === 'phone' ? "Opens the phone's dialer, which may show the number on the lock screen." : 'A demo call. Nobody is phoned.'
-              }
-              checked={contactOn('call') && !!chosen.phone.trim()}
-              disabled={!chosen.phone.trim()}
-              onChange={(on) => setContact('call', on, 'Call button')}
-            />
-            <Row
-              label="Voice message"
-              what={`${chosen.name.trim() || 'their'} voice message`}
-              checked={contactOn('voice') && !!chosen.voice}
-              disabled={!chosen.voice}
-              onChange={(on) => setContact('voice', on, 'Voice message')}
-            />
-          </>
-        ) : (
-          <p className="muted">Add someone in Family setup first.</p>
-        )}
-      </Group>
-
-      <Group title="My day" icon={<Clock size={22} strokeWidth={2.5} />} colour="#2C7A4B">
-        <Row
-          label={lockedCue ? quote(lockedCue) : 'Routine reminder'}
-          what="routine reminder"
-          checked={a.routineCue && !!lockedCue}
-          disabled={!lockedCue}
-          onChange={(on) => apply('Routine reminder', on, (x) => ({ ...x, routineCue: on }))}
-        />
-        <Row
-          label="A note for today"
-          what="note for today"
-          checked={a.note && !!noteText}
-          disabled={!noteText}
-          onChange={(on) => apply('Today’s note', on, (x) => ({ ...x, note: on }))}
-        />
-      </Group>
-
-      <Group title="Help card" icon={<IdCard size={22} strokeWidth={2.5} />} colour="#FFE27A" ink="#1A1A1A">
-        {a.helpCard.message.trim() ? (
-          <Row
-            label="Your own message"
-            what="Help card: your message"
-            description="Turning this off goes back to the standard message."
-            checked
-            onChange={() => apply('Help card: your message', false, (x) => ({ ...x, helpCard: { ...x.helpCard, message: '' } }))}
-          />
-        ) : null}
-        <Row
-          label={name ? quote(`My name is ${name}.`, 40) : 'Their name'}
-          what="Help card: their name"
-          checked={a.helpCard.name && !!name}
-          disabled={!name}
-          onChange={(on) => apply('Help card: their name', on, (x) => ({ ...x, helpCard: { ...x.helpCard, name: on } }))}
-        />
-        <Row
-          label={cardWho?.name.trim() ? quote(`Please call ${cardWho.name.trim()}.`, 40) : 'Who to call'}
-          what="Help card: who to call"
-          checked={a.helpCard.contact && !!cardWho}
-          disabled={!cardWho}
-          onChange={(on) => apply('Help card: who to call', on, (x) => ({ ...x, helpCard: { ...x.helpCard, contact: on } }))}
-        />
-        <Row
-          label="Home address"
-          what="Help card: home address"
-          checked={a.helpCard.address && !!address}
-          disabled={!address}
-          onChange={(on) => apply('Help card: home address', on, (x) => ({ ...x, helpCard: { ...x.helpCard, address: on } }))}
-        />
-      </Group>
-
-      <button type="button" className="btn btn-lg btn-block btn-preview" onClick={() => setPreviewing(true)}>
-        <Eye size={24} strokeWidth={2.5} aria-hidden />
-        <span>Preview the locked view</span>
-      </button>
-
-      {!isPreviewEmpty(preview) ? (
-        <Button variant="quiet" size="md" icon={EyeOff} onClick={() => setConfirmAll(true)}>
-          Stop showing everything
-        </Button>
-      ) : null}
-      {confirmAll ? (
+      <section className="h-sees">
+        <h2>Anyone holding the phone sees</h2>
+        <ul>
+          {tiles.map(({ id, label, photo, Icon }) => {
+            const on = showing(data, id).on;
+            return (
+              <li key={id}>
+                {on && photo && photoShows[id] ? (
+                  <Photo photo={{ id: photo.id, alt: '' }} className="h-lead" />
+                ) : (
+                  <span className="h-lead" aria-hidden>
+                    {on ? <Icon size={34} strokeWidth={2.4} /> : <Lock size={34} strokeWidth={2.4} />}
+                  </span>
+                )}
+                {on ? <b>{label}</b> : <span>Hidden<span className="sr-only">: {label}</span></span>}
+              </li>
+            );
+          })}
+        </ul>
+        {also.length ? <p>Also: {listWords(also.map((id) => thing(data, id).name.replace(/^Today|^Address|^Her|^His|^Their/, (w) => w.toLowerCase())))}.</p> : null}
+      </section>
+      <Choices
+        label={`What shows without ${who.their} numbers`}
+        chosen={chosen}
+        options={[
+          { id: 'basics', label: 'The basics', sub: basicWords.length ? sentence(basicWords.join(', ').replace(/, ([^,]*)$/, ', and $1')) : 'Add a name or someone to call first', disabled: !basics.length },
+          { id: 'nothing', label: 'Nothing personal', sub: `${who.They} can still tap “I need…”` },
+        ]}
+        onChoose={(id) => {
+          if (id === chosen) return;
+          if (id === 'basics') void run((d) => ({ approvals: BASICS.reduce((approvals, b) => (showing(d, b).saved ? setShowing({ ...d, approvals }, b, true) : approvals), d.approvals) }));
+          else if (ownHelpMessage(data.approvals)) setConfirming(true);
+          else nothing();
+        }}
+      />
+      <Button onClick={() => navigate('/setup/privacy/each')}>Choose each thing myself</Button>
+      <p className="h-note is-last">
+        Decide this with {who.name}. {showing(data, 'address').on ? `${who.Their} address shows on ${who.their} help message.` : `${who.Their} address stays hidden.`}
+      </p>
+      {confirming ? (
         <ConfirmDialog
-          title="Stop showing everything?"
-          body={<p>The locked help screen will show nothing personal. You can turn items back on here.</p>}
-          confirmLabel="Stop showing everything"
-          danger
-          onCancel={() => setConfirmAll(false)}
+          title="Show nothing personal?"
+          body={<p>The help message you wrote goes too, and the app’s own words take its place.</p>}
+          confirmLabel="Show nothing personal"
+          onCancel={() => setConfirming(false)}
           onConfirm={() => {
-            setConfirmAll(false);
-            void apply('Everything', false, () => emptyApprovals());
+            setConfirming(false);
+            nothing();
           }}
         />
       ) : null}
-      {previewing ? <LockedPreviewModal source={data} onClose={() => setPreviewing(false)} /> : null}
-    </SetupPage>
+    </HelperPage>
   );
 }
 
-function Group({
-  title,
-  photo,
-  icon,
-  colour,
-  ink,
-  children,
-}: {
-  title: string;
-  photo?: PhotoRef | null;
-  icon?: ReactNode;
-  colour?: string;
-  ink?: string;
-  children: ReactNode;
-}) {
+/** A switch for each thing with something saved to show. Each change is saved straight away. */
+export function ShowSwitches({ run }: { run: ReturnType<typeof useSaver>['run'] }): ReactNode {
+  const { data } = useStore();
+  const ids = SHOWS.filter((id) => showing(data, id).saved && !(id === 'note' && (data.schedule.note?.until ?? 0) < Date.now()));
   return (
-    <Card>
-      <h2 className="card-title privacy-group-title">
-        {photo ? (
-          <Photo photo={{ id: photo.id, alt: '' }} />
-        ) : icon ? (
-          <span className="privacy-group-icon" style={{ '--item': colour, color: ink } as CSSProperties} aria-hidden>
-            {icon}
-          </span>
-        ) : null}
-        {title}
-      </h2>
-      <div className="privacy-rows">{children}</div>
+    <Card className="is-switches is-tight">
+      {ids.map((id) => {
+        const t = thing(data, id);
+        return (
+          <Switch
+            key={id}
+            lead={<Lead photo={t.photo} icon={t.icon} shade={t.shade} />}
+            label={t.name}
+            description={t.about}
+            checked={showing(data, id).on}
+            onChange={(on) => void run((d) => ({ approvals: setShowing(d, id, on) }))}
+          />
+        );
+      })}
     </Card>
   );
 }
 
-function Row({
-  label,
-  what,
-  description,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  label: string;
-  /** Says which item the switch controls, for screen readers. */
-  what: string;
-  description?: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
+export function SetupEachThing() {
+  const { data } = useStore();
+  const { problem, run } = useSaver();
+  const who = useWho();
+  const [previewing, setPreviewing] = useState(false);
   return (
-    <Switch
-      label={label}
-      description={disabled ? 'Nothing saved yet.' : description}
-      checked={checked}
-      disabled={disabled}
-      accessibleName={`Show before unlock: ${what}`}
-      onChange={onChange}
-    />
+    <HelperPage className="is-close" title="Choose each thing" sub={`Green shows without ${who.their} numbers.`} back={{ words: 'Back', path: '/setup/privacy' }} tab="settings" problem={problem}>
+      <ShowSwitches run={run} />
+      {data.prefs.callMode === 'phone' && showing(data, 'contact').on ? <p className="h-note">Calling may show the number on the screen.</p> : null}
+      {ownHelpMessage(data.approvals) ? <p className="h-note">{who.Their} help message always shows, in the words you wrote.</p> : null}
+      <Button className="is-last" icon={Eye} onClick={() => setPreviewing(true)}>
+        See what {who.name} sees
+      </Button>
+      {previewing ? <LockedPreviewModal source={data} onClose={() => setPreviewing(false)} /> : null}
+    </HelperPage>
   );
 }

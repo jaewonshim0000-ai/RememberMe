@@ -87,8 +87,8 @@ export function StoriesField({ stories, onChange }: { stories: Story[] | undefin
   if (!stories?.length) return null;
   return (
     <Card>
-      <h2 className="card-title">Stories they've told</h2>
-      <p className="field-hint">Recorded by the person, in their own voice.</p>
+      <h2 className="is-small">Stories told about it</h2>
+      <p className="field-hint">Recorded on this phone, in their own voice.</p>
       {stories.map((s) => (
         <div key={s.audio.id} className="story-row">
           <AudioButton audio={s.audio} label={`Play story from ${formatDate(new Date(s.at))}`} showTranscript={false} />

@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { isAndroid, isIos, isNative } from './native';
-import { isValidTime, minutesOf, todayEntries, WEEK } from './schedule';
+import { dayKey, isValidTime, minutesOf, todayEntries, WEEK } from './schedule';
 import type { Routine, Schedule } from './types';
 
 /**
@@ -20,6 +20,8 @@ export interface ReminderRule {
   text: string;
   /** Nothing before this (ms since epoch): it's already done today. */
   notBefore: number;
+  /** Nothing from here on (ms since epoch), for something on one day only. */
+  until?: number;
 }
 
 export interface ReminderStatus {
@@ -44,8 +46,11 @@ export function reminderRules(schedule: Schedule, routines: Routine[], now: Date
   const doneToday = new Set(todayEntries(schedule, routines, now).filter((e) => e.doneAt !== null).map((e) => e.key));
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   return [
-    ...schedule.items.map((i) => ({ key: `item-${i.id}`, time: i.time, days: i.days, label: i.label.trim() })),
-    ...routines.map((r) => ({ key: `routine-${r.id}`, time: r.scheduleTime ?? '', days: r.days, label: r.title.trim() })),
+    // Something for one day only is made on that day, so another day's is over.
+    ...schedule.items
+      .filter((i) => !i.date || i.date === dayKey(now))
+      .map((i) => ({ key: `item-${i.id}`, time: i.time, days: i.date ? [now.getDay()] : i.days, once: !!i.date, label: i.label.trim() })),
+    ...routines.map((r) => ({ key: `routine-${r.id}`, time: r.scheduleTime ?? '', days: r.days, once: false, label: r.title.trim() })),
   ]
     .filter((e) => e.label && isValidTime(e.time))
     .map((e) => ({
@@ -53,6 +58,7 @@ export function reminderRules(schedule: Schedule, routines: Routine[], now: Date
       days: e.days?.length ? e.days : WEEK,
       text: sayWhat ? e.label : GENERIC_REMINDER,
       notBefore: doneToday.has(e.key) ? tomorrow : 0,
+      ...(e.once ? { until: tomorrow } : {}),
     }));
 }
 
@@ -65,19 +71,23 @@ export function reminderRules(schedule: Schedule, routines: Routine[], now: Date
 export function iosNotifications(rules: ReminderRule[], now: Date): LocalNotificationSchema[] {
   const today = now.getDay();
   const nextWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-  const all = rules.flatMap(({ minutes, days, text, notBefore }) => {
+  const all = rules.flatMap(({ minutes, days, text, notBefore, until }): Array<{ title: string; schedule: LocalNotificationSchema['schedule'] }> => {
     const at = { hour: Math.floor(minutes / 60), minute: minutes % 60 };
     const doneToday = notBefore > now.getTime();
+    if (until) {
+      const once = new Date(now.getFullYear(), now.getMonth(), now.getDate(), at.hour, at.minute);
+      return doneToday || once <= now ? [] : [{ title: text, schedule: { at: once } }];
+    }
     const times =
       days.length === 7 && !doneToday
         ? [at]
         : days.map((d) =>
             d === today && doneToday ? { ...at, month: nextWeek.getMonth() + 1, day: nextWeek.getDate() } : { ...at, weekday: d + 1 },
           );
-    return times.map((on) => ({ title: text, on }));
+    return times.map((on) => ({ title: text, schedule: { on } }));
   });
   // Without a sound named, an iPhone stays silent; an unknown name plays the usual one.
-  return all.map(({ title, on }, id) => ({ id: id + 1, title, body: "Tap to see today's plan.", sound: 'default', schedule: { on } }));
+  return all.map(({ title, schedule }, id) => ({ id: id + 1, title, body: "Tap to see today's plan.", sound: 'default', schedule }));
 }
 
 async function setOnIphone(enabled: boolean, rules: ReminderRule[]): Promise<boolean> {

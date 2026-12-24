@@ -4,6 +4,7 @@ import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import './styles.css';
 import './person.css';
+import './helper.css';
 import { App } from './App';
 import { isIos, isNative } from './lib/native';
 import { allowSlowPresses } from './lib/slowPress';

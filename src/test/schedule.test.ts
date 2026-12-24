@@ -11,7 +11,7 @@ import {
   plainTime,
   toggleDone,
   isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
-import { noteUntil } from '../lib/schedule';
+import { dayKey, noteUntil, timeInNote } from '../lib/schedule';
 import { demoAppData } from '../lib/seed';
 import { splitStep } from '../screens/companion/RoutineViews';
 
@@ -69,6 +69,17 @@ describe('schedule', () => {
     expect(daysLabel(undefined)).toBe('Every day');
     expect(daysLabel([])).toBe('Every day');
     expect(daysLabel([0, 4, 1])).toBe('Mon, Thu, Sun');
+    expect(daysLabel([6])).toBe('Saturdays');
+  });
+
+  it('keeps something for one day to that day', () => {
+    const today = new Date(2026, 10, 5, 9, 0);
+    const once = { ...data.schedule, items: [{ id: 'visit', time: '15:00', label: 'A visit', date: dayKey(today) }] };
+    expect(dayKey(today)).toBe('2026-11-05');
+    expect(todayEntries(once, [], today).map((e) => e.label)).toEqual(['A visit']);
+    // Not tomorrow, and not the same weekday next week.
+    expect(todayEntries(once, [], new Date(2026, 10, 6, 9, 0))).toEqual([]);
+    expect(todayEntries(once, [], new Date(2026, 10, 12, 9, 0))).toEqual([]);
   });
 
   it('finds the next entry at or after now', () => {
@@ -163,6 +174,27 @@ describe('noteUntil', () => {
 
   it('means tomorrow when the time has already passed today', () => {
     expect(noteUntil('08:15', now)).toBe(new Date(2026, 10, 15, 8, 15).getTime());
+  });
+});
+
+describe('the time a note mentions', () => {
+  const at = (text: string, hour = 9, minute = 0) => timeInNote(text, new Date(2026, 10, 14, hour, minute));
+
+  it('finds it, meaning the afternoon unless it says so', () => {
+    expect(at('Maya is coming at 3:00. Your coat is by the door.')).toBe('15:00');
+    expect(at('The nurse comes at 11')).toBe('11:00');
+    expect(at('Back by 4.30pm')).toBe('16:30');
+    expect(at('Lunch is at 12')).toBe('12:00');
+    expect(at('The train is at 17:45')).toBe('17:45');
+    expect(at('Ring me at 8', 14)).toBe('20:00');
+  });
+
+  it('leaves alone what is not a time, or has gone', () => {
+    expect(at('Take 2 tablets with food.')).toBe('');
+    expect(at('The number is 07700 900123')).toBe('');
+    expect(at('Flat 12, at 99 Elm Street')).toBe('');
+    expect(at('I left at 8am')).toBe('');
+    expect(at('Sam comes at 3:00', 16)).toBe('');
   });
 });
 

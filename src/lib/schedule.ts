@@ -43,12 +43,18 @@ export function dayName(day: number, style: 'long' | 'short'): string {
   return new Date(2000, 0, 2 + day).toLocaleDateString(LOCALE, { weekday: style }); // 2 January 2000 was a Sunday
 }
 
-/** "Every day", or "Mon, Thu". */
+/** "Every day", "Saturdays", or "Mon, Thu". */
 export function daysLabel(days: Days | undefined): string {
   if (!days?.length) return 'Every day';
+  if (days.length === 1) return `${dayName(days[0], 'long')}s`;
   return WEEK.filter((d) => days.includes(d))
     .map((d) => dayName(d, 'short'))
     .join(', ');
+}
+
+/** The local day as "YYYY-MM-DD". */
+export function dayKey(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 export function isOnDay(days: Days | undefined, now: Date): boolean {
@@ -60,7 +66,7 @@ export function todayEntries(schedule: Schedule, routines: Routine[], now: Date)
   const toPrepare = (id: string | undefined) => routines.find((r) => r.id === id && r.steps.length && !finishedToday(r, now))?.id ?? null;
   const entries: TodayEntry[] = [
     ...schedule.items
-      .filter((i) => isValidTime(i.time) && i.label.trim() && isOnDay(i.days, now))
+      .filter((i) => isValidTime(i.time) && i.label.trim() && (i.date ? i.date === dayKey(now) : isOnDay(i.days, now)))
       .map((i) => ({ key: `item-${i.id}`, time: i.time, label: i.label.trim(), routineId: null, prepId: toPrepare(i.routineId), doneAt: i.doneAt && isToday(i.doneAt, now) ? i.doneAt : null, minutes: i.minutes ?? USUAL_MINUTES })),
     ...routines
       .filter((r) => r.scheduleTime && isValidTime(r.scheduleTime) && r.title.trim() && isOnDay(r.days, now))
@@ -237,6 +243,26 @@ export function noteUntil(time: string, now: Date): number {
   end.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
   if (end.getTime() <= now.getTime()) end.setDate(end.getDate() + 1);
   return end.getTime();
+}
+
+/**
+ * The time a note mentions ("Maya is coming at 3:00") as the next "HH:MM" it
+ * could mean today, or "" when there's none still to come.
+ */
+export function timeInNote(text: string, now: Date): string {
+  const current = now.getHours() * 60 + now.getMinutes();
+  for (const m of text.matchAll(/(\b(?:at|by|until|till)\s+)?\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/gi)) {
+    const [, before, hour, minutes, half] = m;
+    // A number on its own could be anything: "take 2 tablets".
+    if (!before && !minutes && !half) continue;
+    const h = Number(hour);
+    if (h > 23 || Number(minutes ?? 0) > 59) continue;
+    // "3:00" is the afternoon unless it says so; nobody means 3 in the morning.
+    const hours = half ? [(h % 12) + (half.toLowerCase() === 'pm' ? 12 : 0)] : h > 12 || h === 0 ? [h] : [h % 12, (h % 12) + 12].filter((x) => x >= 7 && x < 22);
+    const found = hours.map((x) => x * 60 + Number(minutes ?? 0)).find((x) => x > current);
+    if (found !== undefined) return `${String(Math.floor(found / 60)).padStart(2, '0')}:${String(found % 60).padStart(2, '0')}`;
+  }
+  return '';
 }
 
 /** The "HH:MM" a note's end time was set to, or "" when it runs to the end of the day. */

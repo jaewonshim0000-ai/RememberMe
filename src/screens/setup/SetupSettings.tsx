@@ -1,282 +1,384 @@
 import { useEffect, useState } from 'react';
-import { Archive, Database, Download, KeyRound, Lock, Phone, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Archive, Bell, Check, Download, Eye, KeyRound, Type } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { ConfirmDialog, Modal } from '../../components/Modal';
+import { Big } from '../../components/Page';
+import { PinPad } from '../../components/PinPad';
 import { RestoreDialog } from '../../components/RestoreDialog';
 import { Switch } from '../../components/Switch';
-import { Button, Card, LinkButton, Notice } from '../../components/ui';
+import { Button, Card, Notice } from '../../components/ui';
 import { chatOn } from '../../lib/assistant';
-import { oneTapAvailable } from '../../lib/calls';
 import { isStoragePersisted } from '../../lib/db';
 import { lockHelpAvailable } from '../../lib/lockHelp';
-import { remindersAvailable } from '../../lib/reminders';
-import { hashPin } from '../../lib/pin';
+import { isIos } from '../../lib/native';
+import { hashPin, verifyPin } from '../../lib/pin';
 import { speechAvailable } from '../../lib/playback';
-import { formatDate } from '../../lib/schedule';
+import { helpCardContact } from '../../lib/preview';
+import { remindersAvailable } from '../../lib/reminders';
+import { formatMonthDay, todayEntries } from '../../lib/schedule';
 import { HELPER_PIN_LENGTH, PIN_LENGTH } from '../../lib/session';
 import { useStore } from '../../lib/store';
-import type { Prefs, Security, TextSize } from '../../lib/types';
-import { SetupPage } from './common';
+import type { Prefs, TextSize } from '../../lib/types';
+import { OneTapCallSwitch, useOneTapCalls } from './CallPermission';
+import { Choices, HelperPage, Lead, Row, SavesItself, useSaver, useWho, type Back } from './common';
 import { PhoneLockWatchSetting } from './PhoneLockWatchSetting';
-import { CallPermission } from './CallPermission';
 import { ReminderSetting } from './ReminderSetting';
 import { SaveBackupDialog } from './SaveBackupDialog';
+import { backupDue } from './SetupOverview';
+import { shownWords } from './SetupPrivacy';
 
 // The same address goes in both stores' privacy policy fields.
 const PRIVACY_POLICY_URL = 'https://github.com/jaewonshim0000-ai/RememberMe/blob/main/PRIVACY.md';
 
-const SIZES: Array<{ id: TextSize; label: string; px: number }> = [
-  { id: 'standard', label: 'Standard', px: 20 },
-  { id: 'large', label: 'Large', px: 26 },
-  { id: 'xlarge', label: 'Extra large', px: 32 },
+const SIZES: Array<{ id: TextSize; label: string }> = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'large', label: 'Large' },
+  { id: 'xlarge', label: 'Extra large' },
 ];
 
+const SETTINGS: Back = { words: 'Settings', path: '/setup/settings' };
+
+/** Every setting, saying how it is now. */
 export function SetupSettings() {
-  const { data, save, persistent, eraseEverything } = useStore();
-  const { restart } = useNav();
-  const [confirm, setConfirm] = useState<null | 'erase' | 'lock-off'>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const prefs = data.prefs;
-  const sample = data.setup.mode === 'sample';
-  const security = data.security;
-  const [pinDialog, setPinDialog] = useState<null | 'person' | 'helper'>(null);
-  const [done, setDone] = useState<string | null>(null);
-
-  const [backupDialog, setBackupDialog] = useState<null | 'save' | 'restore'>(null);
-  const [kept, setKept] = useState(true);
-  useEffect(() => {
-    isStoragePersisted().then(setKept);
-  }, []);
-  const last = data.setup.lastBackupAt;
-
-  const saveSecurity = (patch: Partial<Security>) => save({ security: { ...security, ...patch } });
-
-  const setPrefs = async (patch: Partial<Prefs>) => {
-    try {
-      await save({ prefs: { ...prefs, ...patch } });
-      setMessage(null);
-    } catch {
-      setMessage("That setting couldn't be saved. Please try again.");
-    }
-  };
+  const { data } = useStore();
+  const { navigate } = useNav();
+  const who = useWho();
+  const calls = useOneTapCalls();
+  const { prefs, security, setup } = data;
+  const last = setup.lastBackupAt;
+  const due = backupDue(data, Date.now());
+  const size = SIZES.find((s) => s.id === prefs.textSize)?.label ?? '';
+  const reminders = remindersAvailable() ? `Reminders ${prefs.reminders ? 'on' : 'off'}` : null;
+  const oneTap = calls.allowed === null ? null : calls.allowed ? 'one-tap calls' : 'calls not allowed yet';
 
   return (
-    <SetupPage title="Settings and reset" sub="These settings save straight away.">
-      {message ? <Notice tone="warn">{message}</Notice> : null}
+    <HelperPage className="is-settings" look="big" title="Settings" sub="Each one shows how it is now." tab="settings">
+      <div className="h-list is-roomy">
+        <Row
+          lead={<Lead icon={KeyRound} />}
+          name="Opening the app"
+          sub={security.lockEnabled ? `With ${who.name}’s ${PIN_LENGTH} numbers` : 'Straight to Today'}
+          path="/setup/opening"
+        />
+        <Row lead={<Lead icon={Eye} />} name={`Without ${who.their} numbers`} sub={shownWords(data)} path="/setup/privacy" />
+        <Row lead={<Lead icon={Type} />} name="Words and sound" sub={`${size} words, read aloud ${prefs.readAloud ? 'on' : 'off'}`} path="/setup/words" />
+        <Row
+          lead={<Lead icon={Bell} />}
+          name="Reminders and calls"
+          sub={[reminders, oneTap].filter(Boolean).join(', ') || 'On a phone with the app'}
+          warn={calls.allowed === false}
+          path="/setup/reminders"
+        />
+        <Row
+          lead={<Lead icon={Archive} shade="orange" />}
+          name="Backup and your PIN"
+          sub={`${due ? 'Due. ' : ''}${last ? `Last one ${formatMonthDay(new Date(last))}` : setup.mode === 'sample' ? 'Not for the sample family' : 'None yet'}`}
+          warn={due}
+          path="/setup/backup"
+        />
+      </div>
+      <button type="button" className="h-link is-grey is-last" onClick={() => navigate('/setup/again')}>
+        New phone, or start again
+      </button>
+    </HelperPage>
+  );
+}
 
-      <Card>
-        <h2 className="card-title" id="text-size-label">
-          Text size
-        </h2>
-        <div className="size-choices" role="radiogroup" aria-labelledby="text-size-label">
-          {SIZES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              role="radio"
-              aria-checked={prefs.textSize === s.id}
-              className="segment"
-              onClick={() => setPrefs({ textSize: s.id })}
-            >
-              <span style={{ fontSize: s.px }} aria-hidden>
-                Aa
-              </span>
-              <span>{s.label}</span>
-            </button>
-          ))}
-        </div>
-        <p className="field-hint">The phone’s own larger-text setting also works.</p>
-      </Card>
+function PinDialog({ whose, onClose, onSaved }: { whose: 'person' | 'helper'; onClose: () => void; onSaved: () => void }) {
+  const { save } = useStore();
+  const who = useWho();
+  return (
+    <Modal title={whose === 'person' ? `Choose ${who.their} ${PIN_LENGTH} numbers` : 'Choose your new helper PIN'} onClose={onClose}>
+      <ChoosePin
+        length={whose === 'person' ? PIN_LENGTH : HELPER_PIN_LENGTH}
+        onChosen={async (pin) => {
+          const hash = await hashPin(pin);
+          await save((d) => ({ security: { ...d.security, ...(whose === 'person' ? { personPin: hash, lockEnabled: true } : { helperPin: hash }) } }));
+          onSaved();
+        }}
+      />
+      <Button onClick={onClose}>Cancel</Button>
+    </Modal>
+  );
+}
 
-      <Card>
+function Done({ children }: { children: string | null }) {
+  return children ? (
+    <p className="h-saved" role="status">
+      <Check size={24} strokeWidth={3} aria-hidden /> {children}
+    </p>
+  ) : null;
+}
+
+export function SetupOpening() {
+  const { data } = useStore();
+  const { problem, run } = useSaver();
+  const who = useWho();
+  const [asking, setAsking] = useState<null | 'numbers' | 'off'>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const sample = data.setup.mode === 'sample';
+  const { lockEnabled, lockHelp } = data.security;
+  const [tried, setTried] = useState(false);
+
+  return (
+    <HelperPage title={`How does ${who.name} open the app?`} look="question" back={SETTINGS} tab="settings" problem={problem}>
+      <Done>{done}</Done>
+      <Choices
+        label={`How ${who.name} opens the app`}
+        chosen={lockEnabled ? 'numbers' : 'straight'}
+        options={[
+          { id: 'numbers', label: `With ${who.their} ${PIN_LENGTH} numbers`, sub: 'Locks again after 5 minutes away', disabled: sample },
+          { id: 'straight', label: 'Straight to Today', sub: 'No numbers to remember', disabled: sample },
+        ]}
+        onChoose={(id) => {
+          setDone(null);
+          if (id === 'numbers' && !lockEnabled) setAsking('numbers');
+          if (id === 'straight' && lockEnabled) setAsking('off');
+        }}
+      />
+      {sample ? (
+        <Notice>This is the made-up sample family. Once you set up for real, you choose the numbers here.</Notice>
+      ) : lockEnabled ? (
+        <Button onClick={() => setAsking('numbers')}>Change {who.their} numbers</Button>
+      ) : null}
+
+      {!sample && lockHelpAvailable() ? (
+        <Card className="is-plain">
+          <h2 className="is-small">If the phone won’t unlock</h2>
+          <Switch
+            label="Show “Tap for help”"
+            description="On the phone’s lock screen"
+            checked={lockHelp}
+            onChange={(on) => {
+              setTried(on);
+              void run((d) => ({ security: { ...d.security, lockHelp: on } }));
+            }}
+          />
+          {tried && !lockHelp ? <Notice tone="warn">If this won’t stay on, allow notifications for RememberMe in the phone’s settings.</Notice> : null}
+          <PhoneLockWatchSetting />
+        </Card>
+      ) : null}
+      <SavesItself />
+
+      {asking === 'numbers' ? (
+        <PinDialog
+          whose="person"
+          onClose={() => setAsking(null)}
+          onSaved={() => {
+            setAsking(null);
+            setDone(`${who.Their} numbers are saved.`);
+          }}
+        />
+      ) : null}
+      {asking === 'off' ? (
+        <ConfirmDialog
+          title={`Open without ${who.their} numbers?`}
+          body={<p>RememberMe will open straight to Today, so anyone holding the unlocked phone can see everything in it. Your own pages still ask for the helper PIN.</p>}
+          confirmLabel="Open straight to Today"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            void run((d) => ({ security: { ...d.security, personPin: null, lockEnabled: false } }));
+          }}
+        />
+      ) : null}
+    </HelperPage>
+  );
+}
+
+export function SetupWords() {
+  const { data } = useStore();
+  const { problem, run } = useSaver();
+  const who = useWho();
+  const { prefs } = data;
+  const set = (patch: Partial<Prefs>) => void run((d) => ({ prefs: { ...d.prefs, ...patch } }));
+  const [example] = useState(() => {
+    const labels = todayEntries(data.schedule, data.routines, new Date()).map((e) => e.label);
+    // Long enough to show how the words wrap.
+    return labels.find((l) => l.length > 14) ?? 'A walk to the park together';
+  });
+
+  return (
+    <HelperPage title="How big should words be?" look="question" back={SETTINGS} tab="settings" problem={problem}>
+      <p className="h-size">{example}</p>
+      <div className="h-sizes" role="radiogroup" aria-label="Text size">
+        {SIZES.map((s) => (
+          <button key={s.id} type="button" role="radio" aria-checked={prefs.textSize === s.id} onClick={() => set({ textSize: s.id })}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <Card className="is-switches">
         <Switch
-          label="Show “Read it to me” buttons"
-          description={
-            speechAvailable()
-              ? 'Words are only spoken when someone taps one.'
-              : 'This browser cannot read aloud, so the buttons are hidden either way.'
-          }
+          label="Read aloud buttons"
+          description={speechAvailable() ? `Nothing speaks until ${who.they} ${who.verb('tap', 'taps')}` : 'This browser can’t read aloud, so they stay hidden'}
           checked={prefs.readAloud}
-          onChange={(v) => setPrefs({ readAloud: v })}
+          onChange={(readAloud) => set({ readAloud })}
+        />
+        <Switch
+          label="Start music by itself"
+          description={`Plays softly after ${who.they} ${who.verb('open', 'opens')} the app`}
+          checked={prefs.backgroundMusic}
+          onChange={(backgroundMusic) => set({ backgroundMusic })}
         />
       </Card>
+      <SavesItself />
+    </HelperPage>
+  );
+}
 
-      {done ? (
-        <div role="status">
-          <Notice tone="ok">{done}</Notice>
-        </div>
-      ) : null}
+export function SetupReminders() {
+  const { data } = useStore();
+  const { problem, run } = useSaver();
+  const calls = useOneTapCalls();
+  const sample = data.setup.mode === 'sample';
+  const here = remindersAvailable();
+  return (
+    <HelperPage title="Reminders and calls" back={SETTINGS} tab="settings" problem={problem}>
+      {sample ? (
+        <Notice>This is the made-up sample family, so nothing rings. Once you set up for real, reminders and one-tap calls are here.</Notice>
+      ) : (
+        <>
+          {here ? <ReminderSetting run={run} /> : <Notice>Reminders and one-tap calls need the RememberMe app on a phone. This is the browser version.</Notice>}
+          {calls.allowed === null ? null : <OneTapCallSwitch whom={helpCardContact(data)?.name.trim() || null} />}
+          {isIos() ? <p className="h-note">An iPhone always asks “Call?” once before it rings anyone.</p> : null}
+          {here ? <SavesItself /> : null}
+        </>
+      )}
+    </HelperPage>
+  );
+}
 
-      <Card>
-        <h2 className="card-title">
-          <Lock size={24} strokeWidth={2.5} aria-hidden /> Lock
-        </h2>
-        {sample ? (
-          <p>PIN settings appear once RememberMe is set up for real.</p>
-        ) : (
-          <>
-            <Switch
-              label="Ask for a PIN to open RememberMe"
-              description={
-                security.lockEnabled
-                  ? 'RememberMe opens at the keypad, and locks again after 5 minutes in the background.'
-                  : 'RememberMe opens straight to Today.'
-              }
-              checked={security.lockEnabled}
-              onChange={(on) => (on ? setPinDialog('person') : setConfirm('lock-off'))}
-            />
-            {security.lockEnabled ? (
-              <Button size="md" icon={KeyRound} onClick={() => setPinDialog('person')}>
-                Change their PIN
-              </Button>
-            ) : null}
-            {lockHelpAvailable() ? (
-              <Switch
-                label="Get help from the lock screen"
-                description={
-                  security.lockHelp
-                    ? 'A quiet “Tap for help” notification on the phone’s lock screen opens help without unlocking. It shows only what is chosen in Before unlock.'
-                    : "If this won't stay on, allow notifications for RememberMe in the phone's settings."
-                }
-                checked={security.lockHelp}
-                onChange={(on) => void saveSecurity({ lockHelp: on })}
-              />
-            ) : null}
-            {lockHelpAvailable() ? <PhoneLockWatchSetting /> : null}
-          </>
-        )}
-      </Card>
+export function SetupBackup() {
+  const { data, persistent } = useStore();
+  const who = useWho();
+  const [dialog, setDialog] = useState<null | 'save' | 'pin'>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [kept, setKept] = useState(true);
+  useEffect(() => {
+    void isStoragePersisted().then(setKept);
+  }, []);
+  const last = data.setup.lastBackupAt;
+  const sample = data.setup.mode === 'sample';
 
-      {!sample && remindersAvailable() ? <ReminderSetting /> : null}
+  return (
+    <HelperPage className="is-settings" title="Backup and your PIN" back={SETTINGS} tab="settings">
+      <Done>{done}</Done>
+      {!persistent ? <Notice tone="warn">This browser isn’t letting RememberMe save. Changes last until the page is closed.</Notice> : null}
+      {sample ? (
+        <Notice>This is the made-up sample family, so there’s nothing to back up. Once you set up for real, backups and your helper PIN are here.</Notice>
+      ) : (
+        <>
+          <Card>
+            <p className="h-sub">Last backup</p>
+            <h2 className="h-date">{last ? formatMonthDay(new Date(last)) : 'None yet'}</h2>
+            <p className="h-sub">
+              Everything lives on this phone. A backup keeps it safe if the phone is lost.
+              {persistent && !kept ? ' This browser may also clear it if the phone runs low on space.' : null}
+            </p>
+            <Big icon={Download} onClick={() => setDialog('save')}>
+              Save a backup
+            </Big>
+          </Card>
+          <Row lead={<Lead icon={KeyRound} />} name="Your helper PIN" sub={`Change your ${HELPER_PIN_LENGTH} numbers`} onClick={() => setDialog('pin')} />
+        </>
+      )}
+      {chatOn(data) ? <p className="h-note">What’s said in a chat is the one thing that leaves this phone. Chat with Claude, on {who.name}’s pages, says where it goes.</p> : null}
+      <a className="h-link is-last" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">
+        Read the privacy policy
+      </a>
 
-      {!sample && oneTapAvailable() ? (
-        <Card>
-          <h2 className="card-title">
-            <Phone size={24} strokeWidth={2.5} aria-hidden /> Calling
-          </h2>
-          <CallPermission always />
-        </Card>
-      ) : null}
-
-      {!sample ? (
-        <Card>
-          <h2 className="card-title">
-            <KeyRound size={24} strokeWidth={2.5} aria-hidden /> Helper PIN
-          </h2>
-          <p>Needed to open Helper setup.</p>
-          <Button size="md" icon={KeyRound} onClick={() => setPinDialog('helper')}>
-            Change helper PIN
-          </Button>
-        </Card>
-      ) : null}
-
-      {!sample ? (
-        <Card>
-          <h2 className="card-title">
-            <Archive size={24} strokeWidth={2.5} aria-hidden /> Back up and restore
-          </h2>
-          <p>Last backup: {last ? formatDate(new Date(last)) : 'never'}</p>
-          <Button icon={Download} onClick={() => setBackupDialog('save')}>
-            Save a backup
-          </Button>
-          <Button icon={Upload} onClick={() => setBackupDialog('restore')}>
-            Restore a backup
-          </Button>
-        </Card>
-      ) : null}
-
-      <Card>
-        <h2 className="card-title">
-          <Database size={24} strokeWidth={2.5} aria-hidden /> Your information
-        </h2>
-        <p>
-          {persistent
-            ? 'Everything is kept on this device only. Nothing is uploaded, and nothing is sent automatically.'
-            : 'This browser is not letting the app save. Changes last until the page is closed. Nothing is uploaded.'}
-          {chatOn(data)
-            ? " The one exception is Have a chat: what's said in a chat goes to your server and to Anthropic to write the replies."
-            : ''}
-        </p>
-        {persistent && !kept ? (
-          <p>This browser may clear RememberMe's data if the phone runs low on space. Keep a recent backup.</p>
-        ) : null}
-        <LinkButton href={PRIVACY_POLICY_URL} icon={ShieldCheck} newTab>
-          Read the privacy policy
-        </LinkButton>
-        <Button variant="danger" icon={Trash2} onClick={() => setConfirm('erase')}>
-          Erase everything
-        </Button>
-      </Card>
-
-      {backupDialog === 'save' ? (
+      {dialog === 'save' ? (
         <SaveBackupDialog
-          onClose={() => setBackupDialog(null)}
+          onClose={() => setDialog(null)}
           onSaved={() => {
-            setBackupDialog(null);
+            setDialog(null);
             setDone('Backup saved. Keep the file and its password somewhere safe.');
           }}
         />
       ) : null}
-      {backupDialog === 'restore' ? (
-        <RestoreDialog confirmReplace onClose={() => setBackupDialog(null)} onRestored={() => restart()} />
+      {dialog === 'pin' ? (
+        <PinDialog
+          whose="helper"
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setDone('Your helper PIN is saved.');
+          }}
+        />
       ) : null}
-      {pinDialog ? (
-        <Modal title={pinDialog === 'person' ? 'Choose their PIN' : 'Choose a new helper PIN'} onClose={() => setPinDialog(null)}>
-          <ChoosePin
-            length={pinDialog === 'person' ? PIN_LENGTH : HELPER_PIN_LENGTH}
-            onChosen={async (pin) => {
-              const hash = await hashPin(pin);
-              await saveSecurity(pinDialog === 'person' ? { personPin: hash, lockEnabled: true } : { helperPin: hash });
-              setDone(pinDialog === 'person' ? 'Their PIN is saved.' : 'The helper PIN is saved.');
-              setPinDialog(null);
+    </HelperPage>
+  );
+}
+
+export function SetupAgain() {
+  const { data, eraseEverything } = useStore();
+  const { restart } = useNav();
+  const { problem, setProblem } = useSaver();
+  const [dialog, setDialog] = useState<null | 'save' | 'open' | 'pin' | 'erase'>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const pin = data.security.helperPin;
+  const real = data.setup.mode === 'real';
+  const close = () => setDialog(null);
+
+  return (
+    <HelperPage title="New phone, or start again" look="question" back={SETTINGS} tab="settings" problem={problem}>
+      <Done>{done}</Done>
+      <Card>
+        <h2>Moving to a new phone?</h2>
+        <p className="h-sub">{real ? 'Save a backup here, then open it on the new phone.' : 'Open a backup you saved on another phone.'}</p>
+        {real ? <Big onClick={() => setDialog('save')}>Save a backup</Big> : null}
+        <Button onClick={() => setDialog('open')}>Open a saved backup</Button>
+      </Card>
+      <Card>
+        <h2>Starting again?</h2>
+        <p className="h-sub">This removes every photo, recording and page from this phone. It can’t be undone.</p>
+        <Button variant="danger-line" onClick={() => setDialog(pin ? 'pin' : 'erase')}>
+          Erase everything…
+        </Button>
+        {pin ? <p className="h-note">We’ll ask for your helper PIN first.</p> : null}
+      </Card>
+
+      {dialog === 'save' ? (
+        <SaveBackupDialog
+          onClose={close}
+          onSaved={() => {
+            close();
+            setDone('Backup saved. Keep the file and its password somewhere safe.');
+          }}
+        />
+      ) : null}
+      {dialog === 'open' ? <RestoreDialog confirmReplace onClose={close} onRestored={() => restart()} /> : null}
+      {dialog === 'pin' && pin ? (
+        <Modal title="Your helper PIN" onClose={close}>
+          {/* A guard against slips, not a lock: whoever is here entered it in the last few minutes. */}
+          <PinPad
+            length={HELPER_PIN_LENGTH}
+            onSubmit={async (entry) => {
+              if (!(await verifyPin(entry, pin).catch(() => false))) return { message: 'That isn’t the helper PIN.', shake: true };
+              setDialog('erase');
             }}
           />
-          <div className="modal-actions">
-            <Button onClick={() => setPinDialog(null)}>Cancel</Button>
-          </div>
+          <Button onClick={close}>Cancel</Button>
         </Modal>
       ) : null}
-      {confirm === 'lock-off' ? (
-        <ConfirmDialog
-          title="Turn off the PIN?"
-          body={<p>RememberMe will open straight to Today. The Before unlock choices are kept, but won't be used.</p>}
-          confirmLabel="Turn off the PIN"
-          onCancel={() => setConfirm(null)}
-          onConfirm={async () => {
-            setConfirm(null);
-            try {
-              await saveSecurity({ personPin: null, lockEnabled: false });
-            } catch {
-              setMessage("That setting couldn't be saved. Please try again.");
-            }
-          }}
-        />
-      ) : null}
-      {confirm === 'erase' ? (
+      {dialog === 'erase' ? (
         <ConfirmDialog
           title="Erase everything?"
-          body={
-            <p>
-              This deletes everything saved on this device, including photos and recordings. RememberMe will go back
-              to its Welcome screen. This can't be undone.
-            </p>
-          }
+          body={<p>This removes everything saved in RememberMe on this phone, including photos and recordings. It can’t be undone.</p>}
           confirmLabel="Erase everything"
           danger
-          onCancel={() => setConfirm(null)}
-          onConfirm={async () => {
-            setConfirm(null);
-            try {
-              await eraseEverything();
-              restart();
-              setMessage(null);
-            } catch {
-              setMessage("Erasing didn't finish. Please try again.");
-            }
+          onCancel={close}
+          onConfirm={() => {
+            close();
+            eraseEverything().then(
+              () => restart(),
+              () => setProblem('Erasing didn’t finish. Please try again.'),
+            );
           }}
         />
       ) : null}
-    </SetupPage>
+    </HelperPage>
   );
 }

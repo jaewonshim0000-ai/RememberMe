@@ -136,6 +136,17 @@ describe('saving on an iPhone', () => {
 describe('reminders on an iPhone', () => {
   const monday = new Date(2026, 10, 16, 9, 0);
   const lunch = { minutes: 12 * 60 + 30, days: [0, 1, 2, 3, 4, 5, 6], text: 'Lunch', notBefore: 0 };
+  it('rings once, today, for something on one day only', () => {
+    const until = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 1).getTime();
+    const visit = { ...lunch, days: [monday.getDay()], until };
+    const at = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), Math.floor(lunch.minutes / 60), lunch.minutes % 60);
+    const morning = new Date(at.getTime() - 60_000);
+    expect(iosNotifications([visit], morning).map((n) => n.schedule)).toEqual([{ at }]);
+    // Once it has started, or is done, there's nothing left to ring for.
+    expect(iosNotifications([visit], at)).toEqual([]);
+    expect(iosNotifications([{ ...visit, notBefore: until }], morning)).toEqual([]);
+  });
+
   const times = (rule: typeof lunch) => iosNotifications([rule], monday).map((n) => n.schedule!.on);
 
   it('repeats daily, or on its days', () => {

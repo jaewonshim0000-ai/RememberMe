@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Phone } from 'lucide-react';
-import { Button, Notice } from '../../components/ui';
+import { Switch } from '../../components/Switch';
+import { Notice } from '../../components/ui';
 import { allowOneTapCalls, oneTapCalls } from '../../lib/calls';
 
 /**
- * Android only: warns that Call buttons can't work from the lock screen until
- * calls are allowed, and asks for that. Shows nothing in a browser, or once
- * allowed unless `always`.
+ * Android only: Call buttons can't work from the lock screen until calls are
+ * allowed. `allowed` is null in a browser and on an iPhone, and until the
+ * phone has said.
  */
-export function CallPermission({ always = false }: { always?: boolean }) {
+export function useOneTapCalls() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [refused, setRefused] = useState(false);
 
@@ -22,26 +22,34 @@ export function CallPermission({ always = false }: { always?: boolean }) {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
 
+  const ask = () =>
+    void allowOneTapCalls().then((ok) => {
+      setAllowed(ok);
+      setRefused(!ok);
+    });
+  return { allowed, refused, ask };
+}
+
+/** `whom` is who a Call button rings, e.g. "Maya". */
+export function OneTapCallSwitch({ whom }: { whom: string | null }) {
+  const { allowed, refused, ask } = useOneTapCalls();
+  const [turningOff, setTurningOff] = useState(false);
   if (allowed === null) return null;
-  if (allowed) return always ? <p>Call buttons ring straight away, even from the phone’s lock screen.</p> : null;
   return (
-    <>
-      <Notice tone="warn" icon={Phone}>
-        Call buttons don’t work from this phone’s lock screen yet, and open the number pad everywhere else. Allow calls, and one tap rings
-        the person straight away.
-      </Notice>
-      {refused ? <p>If Android doesn’t ask, allow Phone for RememberMe in the phone’s settings.</p> : null}
-      <Button
-        icon={Phone}
-        onClick={() =>
-          void allowOneTapCalls().then((ok) => {
-            setAllowed(ok);
-            setRefused(!ok);
-          })
+    <section className="card is-switches">
+      <Switch
+        label="Call in one tap"
+        description={
+          allowed
+            ? `Tapping Call ${whom ?? 'someone'} rings them straight away, even from the lock screen`
+            : 'Off: calls open the number pad, and don’t work from the phone’s lock screen'
         }
-      >
-        Allow one-tap calls
-      </Button>
-    </>
+        checked={allowed}
+        // Only Android can take a permission away.
+        onChange={(on) => (on ? ask() : setTurningOff(true))}
+      />
+      {allowed && turningOff ? <Notice>To turn this off, take away the Phone permission for RememberMe in the phone’s settings.</Notice> : null}
+      {!allowed && refused ? <Notice tone="warn">If Android doesn’t ask, allow Phone for RememberMe in the phone’s settings.</Notice> : null}
+    </section>
   );
 }

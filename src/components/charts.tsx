@@ -1,24 +1,22 @@
 import { LOCALE } from '../lib/schedule';
 
 /**
- * Small hand-written charts for Helper setup → What helps. One colour, as each
- * chart shows one thing, and every number is written out beside its bar.
+ * Small hand-written charts for What helps. One colour, as each chart shows one
+ * thing, and every number is written out beside its bar.
  */
 
 export interface BarDatum {
   label: string;
   value: number;
-  /** Drawn in grey: a comparison rather than a tool (e.g. "On their own"). */
-  muted?: boolean;
 }
 
-/** Horizontal bars, longest first, each with its number. */
+/** Horizontal bars, longest first, each with its number. The first stands out. */
 export function HBarChart({ data, label, unit }: { data: BarDatum[]; label: string; unit: (n: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <ol className="hbar" aria-label={label}>
       {data.map((d) => (
-        <li key={d.label} className={`hbar-row${d.muted ? ' is-muted' : ''}`}>
+        <li key={d.label} className="hbar-row">
           <span className="hbar-label">{d.label}</span>
           <span className="hbar-bar" title={`${d.label}: ${unit(d.value)}`} aria-hidden>
             {d.value ? <span className="hbar-fill" style={{ width: `${(d.value / max) * 100}%` }} /> : null}

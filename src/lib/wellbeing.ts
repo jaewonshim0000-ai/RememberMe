@@ -176,6 +176,31 @@ export function byPartOfDay(w: Wellbeing, now: number, days = 30): Array<{ part:
   return DAY_PARTS.map((part) => ({ part, count: parts.filter((p) => p === part).length }));
 }
 
+/** Fewer taps than this could be chance. */
+const ENOUGH_TAPS = 5;
+
+/**
+ * When most "I feel better now" taps come, in the last `days` days: after an
+ * hour in the afternoon or evening, or in the morning or night. Null when no
+ * time stands out.
+ */
+export function mostTapsCome(
+  w: Wellbeing,
+  now: number,
+  days = 30,
+): { after: number | null; part: (typeof DAY_PARTS)[number]; count: number; total: number } | null {
+  const at = w.wins.filter((x) => x.at > now - days * DAY && x.at <= now).map((x) => new Date(x.at));
+  const total = at.length;
+  if (total < ENOUGH_TAPS) return null;
+  // The latest hour that still has more than half of them after it.
+  for (let hour = 21; hour >= 12; hour--) {
+    const count = at.filter((d) => d.getHours() >= hour).length;
+    if (count * 2 > total) return { after: hour, part: partOfDay(new Date(2000, 0, 1, hour)), count, total };
+  }
+  const part = byPartOfDay(w, now, days).find((p) => p.count * 2 > total);
+  return part ? { after: null, ...part, total } : null;
+}
+
 export interface WeekBucket {
   /** Start of the week (ms), the oldest first. */
   start: number;

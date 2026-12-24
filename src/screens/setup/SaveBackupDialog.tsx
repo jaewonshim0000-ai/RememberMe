@@ -22,7 +22,7 @@ export function SaveBackupDialog({ onClose, onSaved }: { onClose: () => void; on
 
   const submit = async () => {
     if (password.length < MIN_PASSWORD_LENGTH) return setError(`Use at least ${MIN_PASSWORD_LENGTH} characters.`);
-    if (password !== again) return setError("The two passwords don't match.");
+    if (password !== again) return setError('The two passwords don’t match.');
     setBusy(true);
     setError(null);
     try {
@@ -36,22 +36,21 @@ export function SaveBackupDialog({ onClose, onSaved }: { onClose: () => void; on
       await save({ setup: { ...d.setup, lastBackupAt: Date.now() } });
       onSaved();
     } catch {
-      setError("The backup couldn't be made. Please try again.");
+      setError('The backup couldn’t be made. Please try again.');
       setBusy(false);
     }
   };
 
   return (
     <Modal title="Save a backup" onClose={onClose}>
-      <div className="modal-body stack stack-sm">
+      <div className="modal-body">
         <p>
-          A backup file holds everything in RememberMe{size !== null ? `, about ${formatBytes(size)}` : ''}. It is
-          locked with a password.
+          One file with everything in it{size !== null ? `, about ${formatBytes(size)}` : ''}, locked with a password you choose.
         </p>
         <TextField label="Password" type={show ? 'text' : 'password'} value={password} onChange={setPassword} autoComplete="new-password" />
         <TextField label="Type it again" type={show ? 'text' : 'password'} value={again} onChange={setAgain} autoComplete="new-password" />
-        <Switch label="Show password" checked={show} onChange={setShow} />
-        <Notice tone="warn">You'll need this password to restore. It can't be recovered.</Notice>
+        <Switch label="Show the password" checked={show} onChange={setShow} />
+        <Notice tone="warn">You’ll need this password to open the backup. Nobody can look it up for you.</Notice>
         {error ? (
           <div role="alert">
             <Notice tone="warn">{error}</Notice>

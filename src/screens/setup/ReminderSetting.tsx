@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react';
 import { Switch } from '../../components/Switch';
 import { Button, Card, Notice } from '../../components/ui';
-import { openExactSettings, reminderStatus, type ReminderStatus } from '../../lib/reminders';
+import { GENERIC_REMINDER, openExactSettings, reminderStatus, type ReminderStatus } from '../../lib/reminders';
 import { useStore } from '../../lib/store';
-import type { Prefs } from '../../lib/types';
+import type { AppData, Prefs } from '../../lib/types';
+import { useWho } from './common';
 
-/** Android only: a notification when something in the plan starts. Off until a Helper turns it on. */
-export function ReminderSetting() {
-  const { data, save } = useStore();
+/** A notification when something in the day starts. Off until a Helper turns it on. */
+export function ReminderSetting({ run }: { run: (change: (d: AppData) => Partial<AppData>) => Promise<boolean> }) {
+  const { data } = useStore();
+  const who = useWho();
   const { reminders, reminderWords } = data.prefs;
   const [status, setStatus] = useState<ReminderStatus | null>(null);
+  const [tried, setTried] = useState(false);
+  const example = data.schedule.items.find((i) => i.label.trim())?.label.trim() ?? 'Lunch';
 
   // Checked again on the way back from Android's own settings pages.
   useEffect(() => {
@@ -22,41 +25,31 @@ export function ReminderSetting() {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [reminders]);
 
-  const set = (patch: Partial<Prefs>) => void save((d) => ({ prefs: { ...d.prefs, ...patch } })).catch(() => undefined);
+  const set = (patch: Partial<Prefs>) => void run((d) => ({ prefs: { ...d.prefs, ...patch } }));
 
   return (
-    <Card>
-      <h2 className="card-title">
-        <Bell size={24} strokeWidth={2.5} aria-hidden /> Reminders
-      </h2>
+    <Card className="is-switches">
       <Switch
-        label="Remind them when something starts"
-        description={
-          reminders
-            ? 'The phone makes its usual notification sound at each time in the plan. Anything already ticked off is skipped.'
-            : "If this won't stay on, allow notifications for RememberMe in the phone's settings."
-        }
+        label={`Remind ${who.name}`}
+        description={`When something in ${who.their} day starts`}
         checked={!!reminders}
-        onChange={(on) => set({ reminders: on })}
+        onChange={(on) => {
+          setTried(on);
+          set({ reminders: on });
+        }}
       />
-      {reminders ? (
-        <Switch
-          label="Say what it is"
-          description={
-            reminderWords
-              ? 'Reminders use the words in the plan, such as “Lunch”. Anyone who can see the phone can read them, even when it’s locked.'
-              : 'Off: reminders only say “Something is starting now”.'
-          }
-          checked={!!reminderWords}
-          onChange={(on) => set({ reminderWords: on })}
-        />
-      ) : null}
+      <Switch
+        label="Say what it is"
+        description={reminderWords || !reminders ? `“${example}” shows on the locked phone` : `Off: it only says “${GENERIC_REMINDER}”`}
+        checked={!!reminderWords}
+        disabled={!reminders}
+        onChange={(on) => set({ reminderWords: on })}
+      />
+      {tried && !reminders ? <Notice tone="warn">If this won’t stay on, allow notifications for RememberMe in the phone’s settings.</Notice> : null}
       {reminders && status && !status.exact ? (
         <>
           <Notice tone="warn">Android may hold reminders back for up to an hour. To get them on time, allow alarms and reminders for RememberMe.</Notice>
-          <Button size="md" onClick={() => void openExactSettings()}>
-            Allow on-time reminders
-          </Button>
+          <Button onClick={() => void openExactSettings()}>Allow on-time reminders</Button>
         </>
       ) : null}
     </Card>

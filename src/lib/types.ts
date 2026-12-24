@@ -38,6 +38,8 @@ export interface PinHash {
 
 export interface Profile {
   preferredName: string;
+  /** For the helper's pages: "her day", "his day". Missing means "their day". */
+  pronoun?: Pronoun;
   photo: PhotoRef | null;
   /** Short personal cue / introduction, written by the person. */
   intro: string;
@@ -51,6 +53,8 @@ export interface Profile {
   /** Their own "I need…" buttons, e.g. "I'd like my glasses". Only shown after unlock. */
   needs?: string[];
 }
+
+export type Pronoun = 'she' | 'he' | 'they';
 
 export interface Chapter {
   id: string;
@@ -123,6 +127,8 @@ export interface ScheduleItem {
   time: string;
   label: string;
   days?: Days;
+  /** "YYYY-MM-DD", for something on one day only. Then `days` is left out. */
+  date?: string;
   /** How long it lasts. Missing means about half an hour. */
   minutes?: number;
   /** When it was last ticked off (ms since epoch). Only counts on that day. */

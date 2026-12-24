@@ -25,18 +25,18 @@ import { MemoriesView } from './screens/companion/MemoriesView';
 import { PhotoShow } from './screens/companion/PhotoShow';
 import { LifeStory } from './screens/companion/LifeStory';
 import { MusicView } from './screens/companion/MusicView';
-import { SetupHub } from './screens/setup/SetupHub';
-import { SetupYou } from './screens/setup/SetupYou';
+import { SetupNote, SetupOverview, SetupPages } from './screens/setup/SetupOverview';
+import { SetupAbout, SetupIntro, SetupName, SetupNeeds, SetupVoice } from './screens/setup/SetupYou';
 import { SetupStory } from './screens/setup/SetupStory';
-import { SetupHome, SetupSpace } from './screens/setup/SetupHome';
+import { SetupAddress, SetupDoor, SetupHome, SetupSpace } from './screens/setup/SetupHome';
 import { SetupContact, SetupFamily } from './screens/setup/SetupFamily';
-import { SetupRoutine, SetupRoutineEdit } from './screens/setup/SetupRoutine';
+import { SetupDay, SetupNight, SetupPlanEdit, SetupReminder, SetupRoutineEdit } from './screens/setup/SetupRoutine';
 import { SetupMemories, SetupMemoryEdit } from './screens/setup/SetupMemories';
 import { SetupMusic, SetupSongEdit } from './screens/setup/SetupMusic';
-import { SetupPrivacy } from './screens/setup/SetupPrivacy';
+import { SetupEachThing, SetupPrivacy } from './screens/setup/SetupPrivacy';
 import { HelperGate } from './screens/setup/HelperGate';
-import { SetupSettings } from './screens/setup/SetupSettings';
-import { SetupWizard } from './screens/start/SetupWizard';
+import { SetupAgain, SetupBackup, SetupOpening, SetupReminders, SetupSettings, SetupWords } from './screens/setup/SetupSettings';
+import { SetupDone, SetupWizard } from './screens/start/SetupWizard';
 import { Welcome } from './screens/start/Welcome';
 import { useTodayNote } from './components/TodayNote';
 import { NeedsBoard } from './screens/NeedsBoard';
@@ -288,7 +288,7 @@ function GateWithRestore() {
               setRestoring(true);
             }}
           >
-            Restore a backup
+            Open a saved backup
           </Button>
         )}
       />
@@ -315,29 +315,55 @@ function SetupScreens() {
   if (data.setup.mode === 'real' && !isHelperOpen()) return <GateWithRestore />;
   const id = route.id;
   switch (route.section) {
-    case 'you':
-      return id === 'story' ? <SetupStory /> : <SetupYou />;
-    case 'card':
-      return <SetupCard />;
+    case 'note':
+      return <SetupNote />;
     case 'insights':
       return <SetupInsights />;
-    case 'chat':
-      return CHAT_IN_BUILD ? <SetupChat /> : <SetupHub />;
-    case 'home':
-      return id ? <SetupSpace spaceId={id} /> : <SetupHome />;
+    case 'pages':
+      return <SetupPages />;
+    case 'routine':
+      if (id === 'reminder') return <SetupReminder />;
+      if (id === 'night') return <SetupNight />;
+      return id ? <SetupRoutineEdit routineId={id} /> : <SetupDay />;
+    case 'plan':
+      return id ? <SetupPlanEdit itemId={id} /> : <SetupDay />;
     case 'family':
       return id ? <SetupContact contactId={id} /> : <SetupFamily />;
-    case 'routine':
-      return id ? <SetupRoutineEdit routineId={id} /> : <SetupRoutine />;
+    case 'home':
+      if (id === 'door') return <SetupDoor />;
+      if (id === 'address') return <SetupAddress />;
+      return id ? <SetupSpace spaceId={id} /> : <SetupHome />;
     case 'memories':
       return id ? <SetupMemoryEdit memoryId={id} /> : <SetupMemories />;
     case 'music':
       return id ? <SetupSongEdit songId={id} /> : <SetupMusic />;
-    case 'privacy':
-      return <SetupPrivacy />;
+    case 'you':
+      if (id === 'name') return <SetupName />;
+      if (id === 'intro') return <SetupIntro />;
+      if (id === 'voice') return <SetupVoice />;
+      if (id === 'needs') return <SetupNeeds />;
+      return id === 'story' ? <SetupStory /> : <SetupAbout />;
+    case 'card':
+      return <SetupCard />;
+    case 'chat':
+      return CHAT_IN_BUILD ? <SetupChat /> : <SetupPages />;
     case 'settings':
       return <SetupSettings />;
+    case 'opening':
+      return <SetupOpening />;
+    case 'privacy':
+      return id === 'each' ? <SetupEachThing /> : <SetupPrivacy />;
+    case 'words':
+      return <SetupWords />;
+    case 'reminders':
+      return <SetupReminders />;
+    case 'backup':
+      return <SetupBackup />;
+    case 'again':
+      return <SetupAgain />;
+    case 'done':
+      return <SetupDone />;
     default:
-      return <SetupHub />;
+      return <SetupOverview />;
   }
 }

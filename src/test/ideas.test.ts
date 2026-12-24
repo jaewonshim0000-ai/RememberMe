@@ -35,8 +35,9 @@ describe('ideas for Helpers', () => {
   it('stops asking for what is done', () => {
     const all = (d: ReturnType<typeof demoAppData>) => ideasFor(d, day(1), true, 99).map((i) => i.text);
     const demo = demoAppData();
-    expect(all(demo)).toContain('Turn on reminders for the plan');
-    expect(all({ ...demo, prefs: { ...demo.prefs, reminders: true } })).not.toContain('Turn on reminders for the plan');
-    expect(all(demo)).not.toContain('Write the first chapter of their life story');
+    expect(all(demo)).toContain('Turn on reminders');
+    expect(all({ ...demo, prefs: { ...demo.prefs, reminders: true } })).not.toContain('Turn on reminders');
+    expect(all(demo)).not.toContain('Write the first chapter of her life story');
+    expect(all({ ...demo, profile: { ...demo.profile, chapters: [] } })).toContain('Write the first chapter of her life story');
   });
 });

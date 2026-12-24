@@ -1,9 +1,10 @@
 import { useId, type ReactNode } from 'react';
 
-/** An accessible on/off switch that states its value in words, not colour alone. */
+/** An accessible on/off switch, with what it's for beside it. */
 export function Switch({
   checked,
   onChange,
+  lead,
   label,
   description,
   disabled = false,
@@ -11,6 +12,8 @@ export function Switch({
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
+  /** A small picture on the left. */
+  lead?: ReactNode;
   label: ReactNode;
   description?: ReactNode;
   disabled?: boolean;
@@ -21,6 +24,7 @@ export function Switch({
   const descId = useId();
   return (
     <div className={`switch-row${disabled ? ' is-disabled' : ''}`}>
+      {lead}
       <div className="switch-text">
         <span id={labelId} className="switch-label">
           {label}
@@ -42,42 +46,8 @@ export function Switch({
         onClick={() => onChange(!checked)}
         disabled={disabled}
       >
-        <span className="switch-track" aria-hidden>
-          <span className="switch-thumb" />
-        </span>
-        <span className="switch-state" aria-hidden>
-          {checked ? 'On' : 'Off'}
-        </span>
+        <span className="switch-thumb" aria-hidden />
       </button>
     </div>
-  );
-}
-
-/** The "Show before unlock" switch used beside each eligible field. */
-export function ShowBeforeUnlock({
-  checked,
-  onChange,
-  what,
-  disabled,
-  note,
-  label = 'Show before unlock',
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  what: string;
-  disabled?: boolean;
-  note?: ReactNode;
-  /** Visible label, for forms with several switches, e.g. "Show name before unlock". */
-  label?: string;
-}) {
-  return (
-    <Switch
-      checked={checked}
-      onChange={onChange}
-      disabled={disabled}
-      label={label}
-      accessibleName={`Show before unlock: ${what}`}
-      description={note}
-    />
   );
 }

@@ -1,227 +1,210 @@
 import { useState } from 'react';
-import { ChevronRight, Lock, Move, Plus, Trash2 } from 'lucide-react';
+import { DoorOpen, LampDesk, MapPin, Move, Plus, Trash2 } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { Field, ListField, PhotoField, TextArea, TextField } from '../../components/fields';
-import { ConfirmDialog } from '../../components/Modal';
-import { ShowBeforeUnlock } from '../../components/Switch';
-import { Button, Card, Notice } from '../../components/ui';
+import { Big } from '../../components/Page';
+import { Button, Card } from '../../components/ui';
 import { newId } from '../../lib/defaults';
+import { showing, tidyApprovals } from '../../lib/shows';
 import { useStore } from '../../lib/store';
-import type { Approvals, FamiliarSpace, Hotspot, Place } from '../../lib/types';
+import type { AppData, FamiliarSpace, Hotspot, Place } from '../../lib/types';
 import { HotspotPhoto } from '../companion/HomeViews';
-import { EditFold, SectionTitle, SetupPage, useDraft } from './common';
+import { EditFold, EditPage, HelperPage, Lead, RemoveButton, SectionTitle, ThingList, useDraft, useWho } from './common';
 
-type HomeFields = Pick<Place, 'label' | 'photo' | 'cue' | 'address' | 'landmarks' | 'facts'>;
+const HOME = { words: 'Home', path: '/setup/home' };
 
-interface Draft {
-  home: HomeFields;
-  homePhoto: boolean;
-  homeCue: boolean;
-}
-
-export function mergeHomeApprovals(base: Approvals, d: Draft): Approvals {
-  return {
-    ...base,
-    homePhoto: d.homePhoto && !!d.home.photo,
-    homeCue: d.homeCue && !!d.home.cue.trim(),
-    // Clearing the address turns the help card's address off, so a new address isn't shared by surprise.
-    helpCard: { ...base.helpCard, address: base.helpCard.address && !!d.home.address.trim() },
-  };
-}
+/** Changes the home, and stops showing anything that has gone from it. */
+const withHome = (patch: Partial<Place>) => (d: AppData) => {
+  const home = { ...d.home, ...patch };
+  return { home, approvals: tidyApprovals({ ...d, home }) };
+};
+const lines = (items: string[] | undefined) => (items ?? []).map((i) => i.trim()).filter(Boolean);
 
 export function SetupHome() {
-  const { data, save } = useStore();
+  const { data } = useStore();
   const { navigate } = useNav();
-  const { draft, setDraft, dirty, markSaved } = useDraft<Draft>(() => ({
-    home: {
-      label: data.home.label,
-      photo: data.home.photo,
-      cue: data.home.cue,
-      address: data.home.address,
-      landmarks: data.home.landmarks,
-      facts: data.home.facts ?? [],
-    },
-    homePhoto: data.approvals.homePhoto,
-    homeCue: data.approvals.homeCue,
-  }));
-  const h = draft.home;
-  const setHome = (patch: Partial<HomeFields>) => setDraft((d) => ({ ...d, home: { ...d.home, ...patch } }));
-
+  const who = useWho();
+  const { home } = data;
+  const things = (n: number) => (n ? `${n} ${n === 1 ? 'thing' : 'things'} to find` : 'Nothing marked yet');
   return (
-    <SetupPage
+    <HelperPage
+      className="is-close"
       title="Home"
-      dirty={dirty}
-      previewSource={{ ...data, home: { ...data.home, ...h }, approvals: mergeHomeApprovals(data.approvals, draft) }}
-      onSave={async () => {
-        const home = { ...h, landmarks: h.landmarks.map((l) => l.trim()).filter(Boolean), facts: (h.facts ?? []).map((f) => f.trim()).filter(Boolean) };
-        const approvals = mergeHomeApprovals(data.approvals, { ...draft, home });
-        // Spaces are edited on their own page, so keep the saved ones.
-        await save({ home: { ...data.home, ...home }, approvals });
-        markSaved({ home, homePhoto: approvals.homePhoto, homeCue: approvals.homeCue });
-      }}
+      sub={`How ${who.name} knows where ${who.they} ${who.verb('are', 'is')}.`}
+      back={{ words: `${who.Name}’s pages`, path: '/setup/pages' }}
+      tab="pages"
     >
-      <Card>
-        <TextField label="Name for this place" value={h.label} onChange={(v) => setHome({ label: v })} maxLength={60} />
-      </Card>
-      <Card>
-        <PhotoField
-          label="Photo of home"
-          value={h.photo}
-          defaultAlt="My front door"
-          onChange={(photo) => setHome({ photo })}
-        >
-          <ShowBeforeUnlock
-            what="home photo"
-            checked={draft.homePhoto && !!h.photo}
-            disabled={!h.photo}
-            onChange={(v) => setDraft((d) => ({ ...d, homePhoto: v }))}
-            note={!h.photo ? 'Add a photo first.' : 'Choose a photo that does not show the house number or street name.'}
-          />
-        </PhotoField>
-      </Card>
-      <Card>
-        <TextField
-          label="A landmark cue"
-          hint='For example: "My front door is blue."'
-          value={h.cue}
-          onChange={(v) => setHome({ cue: v })}
-          maxLength={120}
-        />
-        <ShowBeforeUnlock
-          what="landmark cue"
-          checked={draft.homeCue && !!h.cue.trim()}
-          disabled={!h.cue.trim()}
-          onChange={(v) => setDraft((d) => ({ ...d, homeCue: v }))}
-          note={!h.cue.trim() ? 'Write a cue first.' : undefined}
-        />
-      </Card>
-
-      <SectionTitle>Private until unlock</SectionTitle>
-      <Card>
-        <TextArea label="Full address" value={h.address} onChange={(v) => setHome({ address: v })} rows={2} maxLength={200} />
-        <Notice tone="private" icon={Lock}>
-          The address can show before unlock only on the help card, and only if you turn on Home address there.
-        </Notice>
-        <ListField
-          label="Landmarks near home"
-          itemLabel="Landmark"
-          addLabel="Add a landmark"
-          items={h.landmarks}
-          placeholder="For example: The red post box on the corner"
-          onChange={(landmarks) => setHome({ landmarks })}
-        />
-        <ListField
-          label="About living here"
-          itemLabel="Home fact"
-          addLabel="Add a fact"
-          items={h.facts ?? []}
-          placeholder="For example: I've lived here since 1968."
-          onChange={(facts) => setHome({ facts })}
-        />
-      </Card>
-
-      <SectionTitle>Where things are</SectionTitle>
-      <Card>
-        <p className="field-hint">
-          A wide photo of a familiar room, with highlights showing where everyday things usually are. Saved separately.
-        </p>
-        <div className="stack stack-sm">
-          {data.home.spaces.map((s) => (
-            <button key={s.id} type="button" className="list-button" onClick={() => navigate(`/setup/home/${s.id}`)}>
-              <span className="list-button-text">
-                <span>{s.label || 'Untitled place'}</span>
-                <span className="list-button-sub">
-                  {s.hotspots.length} {s.hotspots.length === 1 ? 'highlight' : 'highlights'}
-                </span>
-              </span>
-              <ChevronRight size={26} strokeWidth={2.5} aria-hidden />
-            </button>
-          ))}
-        </div>
-        <Button size="md" icon={Plus} onClick={() => navigate('/setup/home/new')}>
-          Add a familiar place
-        </Button>
-      </Card>
-    </SetupPage>
+      <ThingList
+        things={[
+          {
+            id: 'door',
+            lead: <Lead photo={home.photo} icon={DoorOpen} shade="blue" />,
+            name: 'Front door',
+            // The clue as they'd say it, without the words everyone's starts with.
+            sub: home.cue.trim().replace(/\.$/, '').replace(/^my front door is (.)/i, (_, c: string) => c.toUpperCase()) || (home.photo ? 'No clue yet' : 'No photo or clue yet'),
+            warn: !home.cue.trim(),
+            path: '/setup/home/door',
+          },
+          {
+            id: 'address',
+            lead: <Lead icon={MapPin} shade="blue" />,
+            name: 'Address',
+            sub: home.address.trim() || 'Not added yet',
+            warn: !home.address.trim(),
+            path: '/setup/home/address',
+          },
+          ...home.spaces.map((s) => ({
+            id: s.id,
+            lead: <Lead photo={s.photo} icon={LampDesk} shade="blue" />,
+            name: s.label.trim() || 'A room',
+            sub: s.photo ? things(s.hotspots.length) : 'No photo yet',
+            warn: !s.photo || !s.hotspots.length,
+            path: `/setup/home/${s.id}`,
+          })),
+        ]}
+      />
+      <Big icon={Plus} className="is-last" onClick={() => navigate('/setup/home/new')}>
+        Add a room
+      </Big>
+    </HelperPage>
   );
 }
 
-/** Edit one familiar space: its photo and its tappable highlights. */
+export function SetupDoor() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { draft, setDraft, dirty } = useDraft(() => ({ photo: data.home.photo, cue: data.home.cue }));
+  const shows = showing(data, 'home').on;
+  return (
+    <EditPage title="Front door" back={HOME} dirty={dirty} onSave={() => save(withHome({ photo: draft.photo, cue: draft.cue.trim() }))}>
+      <PhotoField
+        label="A photo of it"
+        hint="Choose one without the house number or street name, as it can show to anyone holding the phone."
+        value={draft.photo}
+        defaultAlt="My front door"
+        onChange={(photo) => setDraft({ ...draft, photo })}
+      />
+      <TextField
+        label={`How ${who.name} would know it`}
+        placeholder="My front door is blue."
+        value={draft.cue}
+        maxLength={120}
+        onChange={(cue) => setDraft({ ...draft, cue })}
+      />
+      {shows ? <p className="h-note">This shows without {who.their} numbers. You can change that in Settings.</p> : null}
+    </EditPage>
+  );
+}
+
+export function SetupAddress() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { home } = data;
+  const { draft, setDraft, dirty } = useDraft(() => ({ address: home.address, label: home.label, landmarks: home.landmarks, facts: home.facts ?? [] }));
+  const shows = showing(data, 'address').on;
+  return (
+    <EditPage
+      title="Address"
+      sub={shows ? `It shows on ${who.their} help message, even without ${who.their} numbers. You can change that in Settings.` : `It stays hidden until ${who.they} ${who.verb('open', 'opens')} the app.`}
+      back={HOME}
+      dirty={dirty}
+      onSave={() => save(withHome({ address: draft.address.trim(), label: draft.label.trim(), landmarks: lines(draft.landmarks), facts: lines(draft.facts) }))}
+    >
+      <TextArea label="The full address" value={draft.address} rows={2} maxLength={200} onChange={(address) => setDraft({ ...draft, address })} />
+      <ListField
+        label="What’s nearby"
+        itemLabel="Landmark"
+        addLabel="Add a landmark"
+        items={draft.landmarks}
+        placeholder="The red post box on the corner"
+        onChange={(landmarks) => setDraft({ ...draft, landmarks })}
+      />
+      <ListField
+        label="About living here"
+        itemLabel="Home fact"
+        addLabel="Add a fact"
+        items={draft.facts}
+        placeholder="I’ve lived here since 1968."
+        onChange={(facts) => setDraft({ ...draft, facts })}
+      />
+      <TextField
+        label={`What ${who.name} calls it`}
+        placeholder="My home"
+        value={draft.label}
+        maxLength={60}
+        onChange={(label) => setDraft({ ...draft, label })}
+      />
+    </EditPage>
+  );
+}
+
+/** A room: its photo, and where the everyday things in it are. */
 export function SetupSpace({ spaceId }: { spaceId: string }) {
   const { data, save } = useStore();
-  const { navigate } = useNav();
-  const { draft, setDraft, dirty, markSaved } = useDraft<FamiliarSpace>(
-    () => data.home.spaces.find((s) => s.id === spaceId) ?? { id: newId('space'), label: '', photo: null, hotspots: [] },
-  );
-  // A new place becomes an existing one once it has been saved.
-  const isNew = !data.home.spaces.some((s) => s.id === draft.id);
+  const saved = data.home.spaces.find((s) => s.id === spaceId);
+  const { draft, setDraft, dirty } = useDraft<FamiliarSpace>(() => saved ?? { id: newId('space'), label: '', photo: null, hotspots: [] });
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  /** The highlight waiting for a tap on the photo, to say where it goes. Opening another one calls it off. */
+  /** The one waiting for a tap on the photo, to say where it goes. Opening another one calls it off. */
   const [movingId, setMovingId] = useState<string | null>(null);
   const moving = movingId === selectedId ? draft.hotspots.find((x) => x.id === movingId) : undefined;
 
-  const updateHotspot = (id: string, patch: Partial<Hotspot>) =>
-    setDraft((d) => ({ ...d, hotspots: d.hotspots.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
-
-  const tapPhoto = (x: number, y: number) => {
-    if (!moving) return addAt(x, y);
-    updateHotspot(moving.id, { x, y });
-    setMovingId(null);
-  };
+  const updateHotspot = (id: string, patch: Partial<Hotspot>) => setDraft((d) => ({ ...d, hotspots: d.hotspots.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
 
   const addAt = (x: number, y: number) => {
     const spot: Hotspot = { id: newId('hs'), x, y, label: '', detail: '' };
     setDraft((d) => ({ ...d, hotspots: [...d.hotspots, spot] }));
     setSelectedId(spot.id);
   };
+  const tapPhoto = (x: number, y: number) => {
+    if (!moving) return addAt(x, y);
+    updateHotspot(moving.id, { x, y });
+    setMovingId(null);
+  };
 
   return (
-    <SetupPage
-      title={isNew ? 'New familiar place' : draft.label || 'Familiar place'}
+    <EditPage
+      title={saved ? saved.label.trim() || 'A room' : 'Add a room'}
+      back={HOME}
       dirty={dirty}
-      backPath="/setup/home"
-      backLabel="Back to Home setup"
-      onSave={async () => {
+      missing={draft.label.trim() ? null : 'Say which room it is first.'}
+      onSave={() => {
         const space: FamiliarSpace = {
           ...draft,
-          label: draft.label.trim() || 'A familiar place',
+          label: draft.label.trim(),
           hotspots: draft.hotspots.map((x) => ({ ...x, label: x.label.trim() || 'Something', detail: x.detail.trim() })),
         };
-        const spaces = data.home.spaces.some((s) => s.id === space.id)
-          ? data.home.spaces.map((s) => (s.id === space.id ? space : s))
-          : [...data.home.spaces, space];
-        await save({ home: { ...data.home, spaces } });
-        markSaved(space);
+        return save(({ home }) => ({
+          home: { ...home, spaces: home.spaces.some((s) => s.id === space.id) ? home.spaces.map((s) => (s.id === space.id ? space : s)) : [...home.spaces, space] },
+        }));
       }}
     >
-      <Card>
-        <TextField label="Name of the place" hint="For example: Kitchen" value={draft.label} onChange={(v) => setDraft((d) => ({ ...d, label: v }))} maxLength={60} />
-        <PhotoField
-          label="Wide photo of the place"
-          value={draft.photo}
-          defaultAlt={draft.label.trim() ? `My ${draft.label.trim().toLowerCase()}` : 'A familiar room'}
-          onChange={(photo) => setDraft((d) => ({ ...d, photo }))}
-        />
-      </Card>
+      <TextField label="Which room?" placeholder="Kitchen" value={draft.label} onChange={(label) => setDraft((d) => ({ ...d, label }))} maxLength={60} />
+      <PhotoField
+        label="A wide photo of it"
+        value={draft.photo}
+        defaultAlt={draft.label.trim() ? `My ${draft.label.trim().toLowerCase()}` : 'A familiar room'}
+        onChange={(photo) => setDraft((d) => ({ ...d, photo }))}
+      />
 
-      <SectionTitle>Highlights</SectionTitle>
-      <Card>
-        {draft.photo ? (
-          <>
-            <p className="field-hint" role="status">
-              {moving
-                ? `Now tap the photo where ${moving.label.trim() ? `“${moving.label.trim()}”` : 'it'} is.`
-                : 'Tap the photo where something usually is. Tap a number to change it.'}
-            </p>
-            <HotspotPhoto space={draft} selectedId={selectedId} onSelect={setSelectedId} onPhotoClick={tapPhoto} placing={!!moving} />
-            <Button size="md" icon={Plus} onClick={() => addAt(50, 50)}>
-              Add a highlight
-            </Button>
-          </>
-        ) : (
-          <Notice>Add a photo first, then tap it to add highlights.</Notice>
-        )}
+      <SectionTitle>Where things are</SectionTitle>
+      {draft.photo ? (
+        <>
+          <p className="h-sub" role="status">
+            {moving
+              ? `Now tap the photo where ${moving.label.trim() ? `“${moving.label.trim()}”` : 'it'} is.`
+              : 'Tap the photo where something is kept. Tap a number to change it.'}
+          </p>
+          <HotspotPhoto space={draft} selectedId={selectedId} onSelect={setSelectedId} onPhotoClick={tapPhoto} placing={!!moving} />
+          <Button icon={Plus} onClick={() => addAt(50, 50)}>
+            Add something
+          </Button>
+        </>
+      ) : (
+        <Card>
+          <p className="h-sub">Add the photo first, then tap it to mark things like glasses, keys or the tea tin.</p>
+        </Card>
+      )}
+      <div className="h-list is-roomy">
         {draft.hotspots.map((x, i) => (
           <EditFold
             key={x.id}
@@ -235,16 +218,10 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
             title={x.label.trim() || 'Something new'}
             sub={x.detail}
           >
-            <TextField label="What it is" value={x.label} placeholder="For example: Blue mug" onChange={(v) => updateHotspot(x.id, { label: v })} maxLength={60} />
-            <TextField
-              label="Where it usually is"
-              value={x.detail}
-              placeholder="For example: In the cupboard left of the window"
-              onChange={(v) => updateHotspot(x.id, { detail: v })}
-              maxLength={160}
-            />
+            <TextField label="What is it?" value={x.label} placeholder="Blue mug" onChange={(label) => updateHotspot(x.id, { label })} maxLength={60} />
+            <TextField label="Where is it?" value={x.detail} placeholder="In the cupboard left of the window" onChange={(detail) => updateHotspot(x.id, { detail })} maxLength={160} />
             {data.routines.length ? (
-              <Field id={`how-${x.id}`} label="How to use it (optional)" hint="Links to a step-by-step routine.">
+              <Field id={`how-${x.id}`} label="How to use it" hint="Opens one of the step-by-steps.">
                 <select
                   id={`how-${x.id}`}
                   className="input"
@@ -255,7 +232,7 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
                   <option value="">None</option>
                   {data.routines.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.title || 'Untitled routine'}
+                      {r.title || 'No name yet'}
                     </option>
                   ))}
                 </select>
@@ -278,6 +255,7 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
                 variant="quiet"
                 block={false}
                 icon={Trash2}
+                aria-label={`Remove ${x.label.trim() || 'it'}`}
                 onClick={() => setDraft((d) => ({ ...d, hotspots: d.hotspots.filter((y) => y.id !== x.id) }))}
               >
                 Remove
@@ -285,28 +263,15 @@ export function SetupSpace({ spaceId }: { spaceId: string }) {
             </div>
           </EditFold>
         ))}
-      </Card>
-
-      {!isNew ? (
-        <Button variant="danger" size="md" icon={Trash2} onClick={() => setConfirmDelete(true)}>
-          Remove this place
-        </Button>
-      ) : null}
-      {confirmDelete ? (
-        <ConfirmDialog
-          title="Remove this place?"
-          body={<p>The photo and its highlights will be removed from this phone.</p>}
-          confirmLabel="Remove place"
-          danger
-          onCancel={() => setConfirmDelete(false)}
-          onConfirm={async () => {
-            setConfirmDelete(false);
-            await save({ home: { ...data.home, spaces: data.home.spaces.filter((s) => s.id !== draft.id) } });
-            markSaved(draft);
-            navigate('/setup/home', { replace: true });
-          }}
+      </div>
+      {saved ? (
+        <RemoveButton
+          what={saved.label.trim() || 'this room'}
+          body="Its photo and everything marked on it go from this phone."
+          back={HOME.path}
+          onRemove={() => save(({ home }) => ({ home: { ...home, spaces: home.spaces.filter((s) => s.id !== draft.id) } }))}
         />
       ) : null}
-    </SetupPage>
+    </EditPage>
   );
 }

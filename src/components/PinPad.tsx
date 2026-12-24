@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Big } from './Page';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -11,18 +12,25 @@ export interface PinResult {
 /**
  * A number keypad with dots and a live prompt. Digits live only in a ref while
  * typing, are handed to onSubmit once complete, and are never stored. Input is
- * ignored while onSubmit runs, so typing fast can't count twice.
+ * ignored while onSubmit runs, so typing fast can't count twice. With `submit`,
+ * a button under the keys hands them over instead.
  */
 export function PinPad({
   length,
   onSubmit,
   disabled = false,
   label = 'Number keypad',
+  submit: submitWords,
+  corner,
 }: {
   length: number;
   onSubmit: (entry: string) => Promise<PinResult | void>;
   disabled?: boolean;
   label?: string;
+  /** Words on the button that hands the numbers over, e.g. "Open". */
+  submit?: string;
+  /** A quiet button beside the 0. */
+  corner?: ReactNode;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const entryRef = useRef('');
@@ -71,7 +79,7 @@ export function PinPad({
   const press = (digit: string) => {
     if (busyRef.current || disabled || entryRef.current.length >= length) return;
     const next = entryRef.current + digit;
-    if (next.length === length) void submit(next);
+    if (next.length === length && !submitWords) void submit(next);
     else setEntry(next);
   };
 
@@ -80,8 +88,10 @@ export function PinPad({
   };
 
   const enterPressed = () => {
+    if (busyRef.current || disabled) return;
     // Only a complete entry is submitted; a partial one is never counted.
     if (entryRef.current.length < length) say(`Enter all ${length} numbers.`);
+    else void submit(entryRef.current);
   };
 
   const handlers = useRef({ press, erase, enterPressed });
@@ -137,7 +147,7 @@ export function PinPad({
             {k}
           </button>
         ))}
-        <span className="key key-spacer" aria-hidden />
+        {corner ?? <span className="key key-spacer" aria-hidden />}
         <button type="button" className="key" onClick={() => press('0')} disabled={locked}>
           0
         </button>
@@ -150,6 +160,11 @@ export function PinPad({
           Undo
         </button>
       </div>
+      {submitWords ? (
+        <Big onClick={enterPressed} disabled={locked}>
+          {submitWords}
+        </Big>
+      ) : null}
     </div>
   );
 }

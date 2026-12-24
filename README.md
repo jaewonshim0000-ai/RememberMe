@@ -68,7 +68,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 
 ## Privacy and safety, by design
 
-- **Nothing shows before unlock unless someone chose it.** Every "Show before unlock" switch starts off. Locked screens are built so they *can't* see anything else.
+- **Nothing shows before unlock unless someone chose it.** Everything starts hidden, and a Helper turns on what may show. Locked screens are built so they *can't* see anything else.
 - **Everything stays on the phone.** Photos, recordings, routines and notes are stored on the device. No accounts, no cloud, no ads, no analytics and no location tracking.
 - **The chat is off until a Helper turns it on.** Even then, Claude never receives phone numbers, addresses, PINs, photos or recordings, and only a short mood note is kept on the phone after each chat.
 - **No punishing lockouts.** Wrong PINs lead to help, never to a wait.

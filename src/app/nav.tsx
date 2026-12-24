@@ -11,6 +11,7 @@ import {
   isCompleteEntry,
   relock,
   submitPin,
+  HELPER_GRACE_MS,
   RELOCK_AFTER_MS,
   type HelperGate,
   type LockSession,
@@ -18,7 +19,7 @@ import {
 } from '../lib/session';
 import { useStore } from '../lib/store';
 
-export type Flash = 'auto-help' | 'private' | 'setup-done' | null;
+export type Flash = 'auto-help' | 'private' | 'setup-done' | 'saved' | null;
 
 export interface Nav {
   route: Route;
@@ -33,8 +34,8 @@ export interface Nav {
   /** When the 30-second wait after 5 wrong helper PINs ends (ms since epoch), or 0. */
   helperWaitUntil: number;
   checkHelperPin(entry: string): Promise<'ok' | 'wrong' | 'wait'>;
-  /** Starts a fresh session at the right first screen for the saved data. */
-  restart(opts?: { unlocked?: boolean; flash?: Flash }): void;
+  /** Starts a fresh session at the right first screen for the saved data, or at `helper`, one of the helper's pages, for someone who has just set the PIN. */
+  restart(opts?: { unlocked?: boolean; flash?: Flash; helper?: string }): void;
   /** While set, the phone's or browser's own Back asks first instead of leaving the page. */
   guardLeaving(ask: ((path: string) => void) | null): void;
   /** Android: this copy of the app was opened over the phone's lock screen, so only help shows. */
@@ -180,13 +181,13 @@ export function NavProvider({ children }: { children: ReactNode }) {
 
   const restart = useCallback<Nav['restart']>(
     (opts) => {
-      setGate(initialHelperGate());
+      setGate({ ...initialHelperGate(), ...(opts?.helper ? { verifiedUntil: Date.now() + HELPER_GRACE_MS } : {}) });
       const d = snapshot();
       const isNew = d.setup.mode === 'new';
       const over = overLockRef.current;
-      const unlocked = !isNew && !over && (opts?.unlocked ?? !d.security.lockEnabled);
+      const unlocked = !isNew && !over && (opts?.helper ? true : (opts?.unlocked ?? !d.security.lockEnabled));
       setSession({ ...initialSession(), unlocked });
-      const path = isNew ? ((d.setup.wizardStep ?? 1) > 1 ? '/start' : '/welcome') : unlocked ? '/today' : over ? '/help' : '/lock';
+      const path = isNew ? ((d.setup.wizardStep ?? 1) > 1 ? '/start' : '/welcome') : unlocked ? (opts?.helper ?? '/today') : over ? '/help' : '/lock';
       apply(path, 'replace', opts?.flash ?? null);
     },
     [apply, setGate, setSession, snapshot],

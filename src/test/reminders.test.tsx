@@ -60,6 +60,10 @@ describe('reminder times', () => {
     const finished = routine({ progress: { stepIndex: 1, updatedAt: NOON.getTime() - 60_000 } });
     const tomorrow = new Date(2026, 10, 19).getTime();
     expect(reminderRules(done, [finished], NOON, true).map((r) => r.notBefore)).toEqual([tomorrow, tomorrow]);
+    const oneDay = (date: string) => ({ ...schedule, items: [{ id: 'v', time: '15:00', label: 'A visit', date }] });
+    // Something for today only rings today and never again; another day's is over.
+    expect(reminderRules(oneDay('2026-11-18'), [], NOON, true)).toEqual([{ minutes: 900, days: [3], text: 'A visit', notBefore: 0, until: tomorrow }]);
+    expect(reminderRules(oneDay('2026-11-17'), [], NOON, true)).toEqual([]);
     const yesterday = { ...schedule, items: [{ ...schedule.items[0], doneAt: NOON.getTime() - 86_400_000 }] };
     expect(reminderRules(yesterday, [], NOON, true)[0].notBefore).toBe(0);
   });
@@ -88,11 +92,13 @@ describe('reminders in Settings', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'For my helper' }));
     for (const d of '246810') await user.click(await screen.findByRole('button', { name: d }));
-    await user.click(await screen.findByRole('button', { name: /Settings and reset/ }));
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: /^Reminders and calls/ }));
     return user;
   }
   const last = () => phone.set.mock.calls.slice(-1)[0][0] as { enabled: boolean; rules: ReminderRule[] };
-  const reminders = () => screen.getByRole('switch', { name: 'Remind them when something starts' });
+  const reminders = () => screen.getByRole('switch', { name: 'Remind Peggy' });
 
   it('starts off, then gives the phone the plan, naming things only when chosen', async () => {
     const user = await openSettings();
@@ -130,7 +136,8 @@ describe('reminders in Settings', () => {
   it('is not offered in a browser', async () => {
     phone.native = false;
     await openSettings();
-    expect(screen.queryByRole('heading', { name: 'Reminders' })).not.toBeInTheDocument();
+    expect(screen.getByText(/need the RememberMe app on a phone/)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(phone.set).not.toHaveBeenCalled();
   });
 });

@@ -1,156 +1,220 @@
-import { BookOpen, ChevronRight } from 'lucide-react';
+import { IdCard, LifeBuoy, MessageSquareText, Mic, Plus, UserRound } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { AudioField, ListField, PhotoField, TextArea, TextField } from '../../components/fields';
-import { ShowBeforeUnlock } from '../../components/Switch';
+import { Big } from '../../components/Page';
 import { Card } from '../../components/ui';
+import { ownHelpMessage, showing, tidyApprovals } from '../../lib/shows';
 import { useStore } from '../../lib/store';
-import type { Approvals, Profile } from '../../lib/types';
-import { SectionTitle, SetupPage, useDraft } from './common';
+import type { AppData, Profile, Pronoun } from '../../lib/types';
+import { quote } from '../../lib/who';
+import { EditPage, HelperPage, Lead, ThingList, useDraft, useWho, type Back } from './common';
 
-interface Draft {
-  profile: Profile;
-  youName: boolean;
-  youPhoto: boolean;
-  youVoice: boolean;
-}
+const useAboutBack = (): Back => ({ words: `About ${useWho().name}`, path: '/setup/you' });
 
-/** Approvals for empty fields are saved as off. */
-export function mergeYouApprovals(base: Approvals, d: Draft): Approvals {
-  return {
-    ...base,
-    youName: d.youName && !!d.profile.preferredName.trim(),
-    youPhoto: d.youPhoto && !!d.profile.photo,
-    youVoice: d.youVoice && !!d.profile.voice,
-    // Clearing the name turns the help card's name off, so a new name isn't shared by surprise.
-    helpCard: { ...base.helpCard, name: base.helpCard.name && !!d.profile.preferredName.trim() },
-  };
-}
+/** Changes the profile, and stops showing anything that has gone from it. */
+const withProfile = (patch: Partial<Profile>) => (d: AppData) => {
+  const profile = { ...d.profile, ...patch };
+  return { profile, approvals: tidyApprovals({ ...d, profile }) };
+};
+const lines = (items: string[] | undefined) => (items ?? []).map((i) => i.trim()).filter(Boolean);
 
-export function SetupYou() {
-  const { data, save } = useStore();
+export function SetupAbout() {
+  const { data } = useStore();
   const { navigate } = useNav();
-  const { draft, setDraft, dirty, markSaved } = useDraft<Draft>(() => ({
-    profile: data.profile,
-    youName: data.approvals.youName,
-    youPhoto: data.approvals.youPhoto,
-    youVoice: data.approvals.youVoice,
-  }));
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const setProfile = (patch: Partial<Profile>) => setDraft((d) => ({ ...d, profile: { ...d.profile, ...patch } }));
-  const p = draft.profile;
-
-  const clean = (d: Draft): Draft => ({
-    ...d,
-    profile: { ...d.profile, details: d.profile.details.map((x) => x.trim()).filter(Boolean), birthday: d.profile.birthday || undefined, needs: d.profile.needs?.map((x) => x.trim()).filter(Boolean) },
-  });
-
+  const who = useWho();
+  const { profile, approvals } = data;
+  const needs = profile.needs?.length ?? 0;
+  const message = ownHelpMessage(approvals);
   return (
-    <SetupPage
-      title="About you"
-      sub="Written with, or by, the person."
+    <HelperPage
+      className="is-close"
+      title={`About ${who.name}`}
+      sub={`In ${who.their} own words, where you can.`}
+      back={{ words: `${who.Name}’s pages`, path: '/setup/pages' }}
+      tab="pages"
+    >
+      <ThingList
+        things={[
+          {
+            id: 'name',
+            lead: <Lead photo={profile.photo} icon={UserRound} shade="purple" />,
+            name: 'Name and photo',
+            sub: profile.photo ? profile.preferredName.trim() || 'No name yet' : 'No photo yet',
+            warn: !profile.photo || !profile.preferredName.trim(),
+            path: '/setup/you/name',
+          },
+          {
+            id: 'intro',
+            lead: <Lead icon={MessageSquareText} shade="purple" />,
+            name: `${who.Their} introduction`,
+            sub: profile.intro.trim() ? quote(profile.intro) : 'Not written yet',
+            warn: !profile.intro.trim(),
+            path: '/setup/you/intro',
+          },
+          {
+            id: 'voice',
+            lead: <Lead icon={Mic} shade="purple" />,
+            name: `${who.Their} own message`,
+            sub: profile.voice ? 'Recorded' : 'Not recorded yet',
+            warn: !profile.voice,
+            path: '/setup/you/voice',
+          },
+          {
+            id: 'needs',
+            lead: <Lead icon={LifeBuoy} shade="purple" />,
+            name: `${who.Their} “I need…” buttons`,
+            sub: needs ? `${needs} of ${who.their} own` : 'The usual ones',
+            path: '/setup/you/needs',
+          },
+          {
+            id: 'message',
+            lead: <Lead icon={IdCard} shade="purple" />,
+            name: `${who.Their} help message`,
+            sub: message ? quote(message) : 'The usual words',
+            path: '/setup/card',
+          },
+        ]}
+      />
+      <Big icon={Plus} className="is-last" onClick={() => navigate('/setup/you/story')}>
+        {profile.chapters?.length ? 'Add to' : 'Start'} {who.their} life story
+      </Big>
+    </HelperPage>
+  );
+}
+
+const PRONOUNS: ReadonlyArray<[Pronoun, string]> = [
+  ['she', 'She'],
+  ['he', 'He'],
+  ['they', 'They'],
+];
+
+/** So these pages can say "her day" or "his day". */
+export function PronounField({ value, onChange }: { value: Pronoun | undefined; onChange: (pronoun: Pronoun) => void }) {
+  return (
+    <div className="field">
+      <p className="field-label">She, he or they?</p>
+      <div className="segmented" role="group" aria-label="She, he or they?">
+        {PRONOUNS.map(([id, label]) => (
+          <button key={id} type="button" className="segment" aria-pressed={value === id} onClick={() => onChange(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SetupName() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { draft, setDraft, dirty } = useDraft(() => {
+    const { preferredName, pronoun, photo, birthday } = data.profile;
+    return { preferredName, pronoun, photo, birthday };
+  });
+  const name = draft.preferredName.trim();
+  return (
+    <EditPage
+      title="Name and photo"
+      back={useAboutBack()}
       dirty={dirty}
-      previewSource={{ ...data, profile: draft.profile, approvals: mergeYouApprovals(data.approvals, draft) }}
-      onSave={async () => {
-        const d = clean(draft);
-        const approvals = mergeYouApprovals(data.approvals, d);
-        await save({ profile: d.profile, approvals });
-        markSaved({ ...d, youName: approvals.youName, youPhoto: approvals.youPhoto, youVoice: approvals.youVoice });
-      }}
+      missing={name ? null : 'Add a name first.'}
+      onSave={() => save(withProfile({ ...draft, preferredName: name, birthday: draft.birthday || undefined }))}
+    >
+      <TextField
+        label={`The name ${who.they} ${who.verb('like', 'likes')} to be called`}
+        value={draft.preferredName}
+        maxLength={60}
+        onChange={(preferredName) => setDraft({ ...draft, preferredName })}
+      />
+      <PhotoField
+        label={`${who.Their} photo`}
+        kind="person"
+        name={draft.preferredName}
+        value={draft.photo}
+        defaultAlt={name ? `${name} smiling` : 'My photo'}
+        onChange={(photo) => setDraft({ ...draft, photo })}
+      />
+      <PronounField value={draft.pronoun} onChange={(pronoun) => setDraft({ ...draft, pronoun })} />
+      <TextField
+        label={`${who.Their} birthday`}
+        type="date"
+        hint="Today says “Happy birthday” on the day. The year never shows."
+        value={draft.birthday ?? ''}
+        onChange={(birthday) => setDraft({ ...draft, birthday })}
+      />
+    </EditPage>
+  );
+}
+
+export function SetupIntro() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { draft, setDraft, dirty } = useDraft(() => ({ intro: data.profile.intro, details: data.profile.details }));
+  return (
+    <EditPage
+      title={`${who.Their} introduction`}
+      sub={`${who.Name} reads this on the You page.`}
+      back={useAboutBack()}
+      dirty={dirty}
+      onSave={() => save(withProfile({ intro: draft.intro.trim(), details: lines(draft.details) }))}
+    >
+      <TextArea
+        label={`In ${who.their} own words`}
+        placeholder="I’m Peggy. I live at home with my cat."
+        value={draft.intro}
+        onChange={(intro) => setDraft({ ...draft, intro })}
+      />
+      <ListField
+        label={`Things about ${who.them}`}
+        itemLabel="Detail"
+        addLabel="Add another"
+        items={draft.details}
+        placeholder="I grew up by the sea."
+        onChange={(details) => setDraft({ ...draft, details })}
+      />
+    </EditPage>
+  );
+}
+
+export function SetupVoice() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { draft, setDraft, dirty } = useDraft(() => data.profile.voice);
+  return (
+    <EditPage
+      title={`${who.Their} own message`}
+      sub={`Recorded by ${who.name}, for ${who.name}. It plays only when ${who.they} ${who.verb('tap', 'taps')} it.`}
+      back={useAboutBack()}
+      dirty={dirty}
+      onSave={() => save(withProfile({ voice: draft }))}
     >
       <Card>
-        <TextField
-          label="Preferred name"
-          hint="The name you like to be called."
-          value={p.preferredName}
-          onChange={(v) => setProfile({ preferredName: v })}
-          maxLength={60}
-        />
-        <ShowBeforeUnlock
-          what="preferred name"
-          checked={draft.youName && !!p.preferredName.trim()}
-          disabled={!p.preferredName.trim()}
-          onChange={(v) => set({ youName: v })}
-          note={!p.preferredName.trim() ? 'Add a name first.' : undefined}
+        <AudioField
+          label={`In ${who.their} voice`}
+          hint={`“Hello, it’s me${data.profile.preferredName.trim() ? `, ${who.name}` : ''}. You’re safe. Take a slow breath.”`}
+          value={draft}
+          onChange={setDraft}
+          noun="message"
         />
       </Card>
+      {showing(data, 'own').on ? <p className="h-note">This plays without {who.their} numbers too. You can change that in Settings.</p> : null}
+    </EditPage>
+  );
+}
 
-      <Card>
-        <PhotoField
-          label="Photo"
-          kind="person"
-          name={p.preferredName}
-          value={p.photo}
-          defaultAlt={p.preferredName.trim() ? `${p.preferredName.trim()} smiling` : 'My photo'}
-          onChange={(photo) => setProfile({ photo })}
-        >
-          <ShowBeforeUnlock
-            what="photo"
-            checked={draft.youPhoto && !!p.photo}
-            disabled={!p.photo}
-            onChange={(v) => set({ youPhoto: v })}
-            note={!p.photo ? 'Add a photo first.' : undefined}
-          />
-        </PhotoField>
-      </Card>
-
-      <Card>
-        <AudioField label="A reassuring voice message" value={p.voice} onChange={(voice) => setProfile({ voice })}>
-          <ShowBeforeUnlock
-            what="voice message"
-            checked={draft.youVoice && !!p.voice}
-            disabled={!p.voice}
-            onChange={(v) => set({ youVoice: v })}
-            note={!p.voice ? 'Record or choose a message first.' : 'It only plays when someone taps Play.'}
-          />
-        </AudioField>
-      </Card>
-
-      <SectionTitle>Only after unlock</SectionTitle>
-      <Card>
-        <TextArea
-          label="A short introduction"
-          hint="For example: I'm Peggy. I live at home with my cat."
-          value={p.intro}
-          onChange={(v) => setProfile({ intro: v })}
-        />
-        <ListField
-          label="Things about me"
-          itemLabel="Detail"
-          addLabel="Add a detail"
-          items={p.details}
-          placeholder="For example: I grew up by the sea."
-          onChange={(details) => setProfile({ details })}
-        />
-        <TextField
-          label="Birthday (optional)"
-          type="date"
-          hint="Today says “Happy birthday” on the day. The year is never shown."
-          value={p.birthday ?? ''}
-          onChange={(birthday) => setProfile({ birthday })}
-        />
-      </Card>
-      <Card>
-        <ListField
-          label="Their own “I need…” buttons"
-          itemLabel="Button"
-          addLabel="Add a button"
-          items={p.needs ?? []}
-          placeholder="For example: I'd like my glasses."
-          onChange={(needs) => setProfile({ needs })}
-        />
-        <p className="field-hint">These come first on the “I need…” screen, and are spoken aloud. They only show after unlock.</p>
-      </Card>
-      <SectionTitle>Life story</SectionTitle>
-      <button type="button" className="list-button" disabled={dirty} onClick={() => navigate('/setup/you/story')}>
-        <BookOpen size={26} strokeWidth={2.5} aria-hidden />
-        <span className="list-button-text">
-          <span>Write their life story</span>
-          <span className="list-button-sub">
-            {dirty ? 'Save the changes on this page first.' : `${data.profile.chapters?.length || 'No'} ${data.profile.chapters?.length === 1 ? 'chapter' : 'chapters'} so far`}
-          </span>
-        </span>
-        <ChevronRight size={26} strokeWidth={2.5} aria-hidden />
-      </button>
-    </SetupPage>
+export function SetupNeeds() {
+  const { data, save } = useStore();
+  const who = useWho();
+  const { draft, setDraft, dirty } = useDraft(() => data.profile.needs ?? []);
+  return (
+    <EditPage
+      title={`${who.Their} “I need…” buttons`}
+      sub={`These come before the usual ones once ${who.they} ${who.verb('open', 'opens')} the app. Tapping one says it out loud.`}
+      back={useAboutBack()}
+      dirty={dirty}
+      onSave={() => save(withProfile({ needs: lines(draft) }))}
+    >
+      <ListField label={`${who.Their} own buttons`} itemLabel="Button" addLabel="Add a button" items={draft} placeholder="I’d like my glasses" onChange={setDraft} />
+    </EditPage>
   );
 }

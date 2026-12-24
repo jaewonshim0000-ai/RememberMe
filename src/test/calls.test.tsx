@@ -18,7 +18,7 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 import { CallButton } from '../components/PhoneCall';
-import { CallPermission } from '../screens/setup/CallPermission';
+import { OneTapCallSwitch } from '../screens/setup/CallPermission';
 
 beforeEach(() => {
   Object.assign(phone, { native: true, allowed: false, answer: true });
@@ -38,25 +38,32 @@ describe('calling', () => {
     expect(phone.call).toHaveBeenCalledOnce();
   });
 
-  it('warns a helper until calls are allowed, then says nothing', async () => {
-    const { container } = render(<CallPermission />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow one-tap calls' }));
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  it('asks Android when a helper turns it on, and says where to turn it off', async () => {
+    render(<OneTapCallSwitch whom="Maya" />);
+    const toggle = await screen.findByRole('switch', { name: 'Call in one tap' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(screen.getByText(/Tapping Call Maya rings them straight away/)).toBeInTheDocument();
+    // Only Android can take a permission away, so it stays on.
+    fireEvent.click(toggle);
+    expect(screen.getByText(/take away the Phone permission/)).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 
   it('points to the phone settings if refused, and notices when it is allowed there', async () => {
     phone.answer = false;
-    render(<CallPermission always />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow one-tap calls' }));
+    render(<OneTapCallSwitch whom={null} />);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Call in one tap' }));
     expect(await screen.findByText(/allow Phone for RememberMe/)).toBeInTheDocument();
     phone.allowed = true;
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(await screen.findByText(/ring straight away/)).toBeInTheDocument();
+    expect(await screen.findByText(/rings them straight away/)).toBeInTheDocument();
   });
 
   it('shows nothing in a browser', async () => {
     phone.native = false;
-    const { container } = render(<CallPermission always />);
+    const { container } = render(<OneTapCallSwitch whom="Maya" />);
     await act(() => Promise.resolve());
     expect(container).toBeEmptyDOMElement();
   });

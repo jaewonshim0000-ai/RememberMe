@@ -80,6 +80,8 @@ public class Reminders extends BroadcastReceiver {
         if (days == null) return Long.MAX_VALUE;
         int minutes = rule.optInt("minutes");
         long from = Math.max(after, rule.optLong("notBefore") - 1);
+        // Only something on one day has an end.
+        long until = rule.optLong("until", Long.MAX_VALUE);
         Calendar at = Calendar.getInstance();
         at.setTimeInMillis(from);
         at.set(Calendar.HOUR_OF_DAY, minutes / 60);
@@ -87,7 +89,7 @@ public class Reminders extends BroadcastReceiver {
         at.set(Calendar.SECOND, 0);
         at.set(Calendar.MILLISECOND, 0);
         // Eight days, so a weekly time that has just passed finds next week's.
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 8 && at.getTimeInMillis() < until; i++) {
             if (at.getTimeInMillis() > from) {
                 for (int d = 0; d < days.length(); d++) {
                     // Calendar counts Sunday as 1; the web app counts it as 0.

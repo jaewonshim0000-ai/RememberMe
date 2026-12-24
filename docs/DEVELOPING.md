@@ -37,7 +37,7 @@ Have a chat uses Claude, so it needs a Claude API key. The key lives on a small 
    npm run server
    ```
 
-3. In the app: Helper setup → **Have a chat** → turn it on, then **Test connection**. With `npm run dev` the app reaches the server by itself, so leave the server address blank.
+3. In the app: You → For my helper → Pages → **Chat with Claude** → turn on **Let Peggy chat** (it uses the person's own name), then open **Your server** and tap **Save and test**. With `npm run dev` the app reaches the server by itself, so leave the server address blank.
 
 **Tap to talk** uses the browser's own speech recognition, so try it in Chrome, Edge or Safari, or in the Android app. Browser panes built into desktop apps (Codex, Claude, VS Code and other Electron apps) can't reach a speech service: the microphone fails as soon as it's tapped. Typing still works there, or open the app's address in Chrome.
 
@@ -77,7 +77,7 @@ Building needs JDK 21 and the Android SDK, with its path in `android/local.prope
 npm run android:build
 ```
 
-To have the Android app reach a chat server on your home Wi-Fi, create `.env.android` (git ignores it) with `VITE_CHAT_SERVER_URL=http://<this computer's IP>:8787` and `VITE_CHAT_ACCESS_CODE=<the ACCESS_CODE from .env>`. The build fills them in under Helper setup → Have a chat, and the app allows that plain-http address. An APK built this way carries the access code, so don't share it publicly.
+To have the Android app reach a chat server on your home Wi-Fi, create `.env.android` (git ignores it) with `VITE_CHAT_SERVER_URL=http://<this computer's IP>:8787` and `VITE_CHAT_ACCESS_CODE=<the ACCESS_CODE from .env>`. The build fills them in under Chat with Claude → Your server, and the app allows that plain-http address. An APK built this way carries the access code, so don't share it publicly.
 
 The app is written to `android/app/build/outputs/apk/debug/app-debug.apk`. To install it, copy that file to the phone (USB, Drive or email), open it, and allow installing apps from that source when asked. With USB debugging on, `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` also works.
 
@@ -96,25 +96,26 @@ What differs from Android: no help from the phone's lock screen and no one-tap c
 Nothing here can be tested without one. Steps 7 to 9 are for Android only, and on an iPhone Call asks first instead of ringing straight away.
 
 1. Set up with a helper PIN, their PIN, and a trusted person whose number you can call.
-2. Family → **Call**: the number pad opens with the number. Then Helper setup → **Allow one-tap calls**, and Call rings straight away. Turn on a call button under Before unlock, lock the phone, and check that Call rings from the lock-screen help too.
-3. Helper setup → About you → **Record**: allow the microphone, record, then play it back.
-4. Helper setup → Home → **Choose photo**: the camera or the gallery opens.
+2. Family → **Call**: the number pad opens with the number. Then Helper setup → Settings → Reminders and calls → **Call in one tap**, and Call rings straight away. Turn that person on under Settings → Without their numbers → **Choose each thing myself**, lock the phone, and check that Call rings from the lock-screen help too.
+3. Helper setup → Pages → About them → Their own message → **Record it**: allow the microphone, record, then play it back.
+4. Helper setup → Pages → Home → Front door → **Add a photo**: the camera or the gallery opens.
 5. Home → **Read it to me**: the phone speaks.
-6. Settings → **Save a backup**: the share sheet opens, so save the file to Files or Drive. Then Erase everything → **Restore from a backup** → choose that file.
-7. Settings → Lock → **Get help from the lock screen** is on, so allow notifications. Lock the phone: "RememberMe · Tap for help" appears on the lock screen. Tap it, and help opens without unlocking, showing only the Before unlock items, with no way into Today or Helper setup. **Try my numbers again** asks the phone to unlock, then opens the app. If the notification doesn't appear, check the phone's Settings → Notifications → Lock screen; some phones hide notifications there by default.
+6. Settings → Backup and your PIN → **Save a backup**: the share sheet opens, so save the file to Files or Drive. Then Settings → New phone, or start again → **Erase everything**, and on the first screen **Bring back a backup** → choose that file.
+7. Settings → Opening the app → **Show “Tap for help”** is on, so allow notifications. Lock the phone: "RememberMe · Tap for help" appears on the lock screen. Tap it, and help opens without unlocking, showing only what a helper chose to show without the numbers, with no way into Today or Helper setup. **Try my numbers again** asks the phone to unlock, then opens the app. If the notification doesn't appear, check the phone's Settings → Notifications → Lock screen; some phones hide notifications there by default.
 8. Restart the phone: the notification comes back.
-9. Settings → Lock → **Open help after wrong phone PINs**: Android asks to activate RememberMe as a device admin app, so choose Activate. On Android 14 and later, if **Allow full-screen help** appears, tap it and allow it. Lock the phone and type a wrong PIN 4 times: help opens over the lock screen. Unlock with the right PIN, and the count starts again. To uninstall, turn this off first, or remove it under the phone's Settings → Security → Device admin apps.
-10. With the chat server reachable, Enjoy → **Chat** → **Tap to talk**: allow the microphone, say something, and the reply is spoken.
+9. Settings → Opening the app → **Open help by itself**: Android asks to activate RememberMe as a device admin app, so choose Activate. On Android 14 and later, if **Allow full-screen help** appears, tap it and allow it. Lock the phone and type a wrong PIN 4 times: help opens over the lock screen. Unlock with the right PIN, and the count starts again. To uninstall, turn this off first, or remove it under the phone's Settings → Security → Device admin apps.
+10. Add something to the day for **Just today**, a few minutes from now, with Settings → Reminders and calls → **Remind** on: the phone reminds you once. It doesn't come again the next day, or the same day next week.
+11. With the chat server reachable, Enjoy → **Chat** → **Tap to talk**: allow the microphone, say something, and the reply is spoken.
 
 ## How it works
 
-**The person's pages** (`src/components/Page.tsx`, `src/person.css`): one page component gives every screen its colour, back button and the Today / Enjoy / Help bar. Pages are laid out to fit a 390 by 844 phone without scrolling; photos shrink first on smaller phones, and pages scroll when the text is very large. What doesn't fit is the same route with `more=1`. Helper setup and first run use `src/components/ui.tsx` and `src/styles.css`.
+**The person's pages** (`src/components/Page.tsx`, `src/person.css`): one page component gives every screen its colour, back button and the Today / Enjoy / Help bar. Pages are laid out to fit a 390 by 844 phone without scrolling; photos shrink first on smaller phones, and pages scroll when the text is very large. What doesn't fit is the same route with `more=1`. `src/styles.css` holds what every page shares.
 
 **Lock** (`src/lib/session.ts`): with a PIN, RememberMe opens at its keypad and locks again after 5 minutes in the background. Only a complete wrong PIN counts. The 4th wrong PIN in a row opens help, once per sequence. There is no lockout. Without a PIN, it opens straight to Today.
 
-**Helper setup** is behind the helper PIN, which stays open for 10 minutes. Five wrong tries in a row mean a 30-second wait. A forgotten helper PIN can't be recovered: restore a backup or erase everything.
+**Helper setup** (`src/screens/setup/`, `src/helper.css`) uses the same page component, with three places along the bottom: Overview, Pages and Settings. `common.tsx` has the two kinds of page: `HelperPage`, where each change saves by itself, and `EditPage`, which has a Save button and asks before losing changes. `src/lib/who.ts` picks the words for the person ("her day", or "their day" until a helper says). It is behind the helper PIN, which stays open for 10 minutes. Five wrong tries in a row mean a 30-second wait. A forgotten helper PIN can't be recovered: restore a backup or erase everything.
 
-**Privacy by construction** (`src/lib/preview.ts`): locked screens receive only a `LockedPreview`, built by copying explicitly approved values. Every **Show before unlock** switch starts off. The router returns any private route to help while locked.
+**Privacy by construction** (`src/lib/preview.ts`): locked screens receive only a `LockedPreview`, built by copying explicitly approved values. Everything starts off. `src/lib/shows.ts` groups those approvals into the few things a helper chooses between, and turns off anything whose value has gone. The router returns any private route to help while locked.
 
 **Phone lock-screen help** (`LockHelpNotifier.java`, `LockHelpActivity.java`, `LockWatchAdmin.java`): a notification and a separate activity allowed to show over the lock screen, which runs the web app in over-lock mode. The device admin receiver uses only the `watch-login` policy and opens help through a full-screen notification after 4 wrong tries in a row.
 

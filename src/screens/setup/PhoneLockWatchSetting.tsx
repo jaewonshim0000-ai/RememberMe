@@ -46,15 +46,14 @@ export function PhoneLockWatchSetting() {
   return (
     <>
       <Switch
-        label="Open help after wrong phone PINs"
-        description={
-          status.active
-            ? 'After 4 wrong tries in a row on the phone’s own lock screen, help opens over it. It shows only what is chosen in Before unlock. RememberMe never sees what was typed.'
-            : 'Turning this on opens an Android screen: choose Activate. RememberMe will only be told when an unlock try is wrong or right.'
-        }
+        label="Open help by itself"
+        description="After 4 wrong tries"
         checked={status.active}
         onChange={(on) => void toggle(on)}
       />
+      {status.active ? null : (
+        <p className="h-note">Android will ask first: choose Activate. RememberMe is only told whether an unlock was right or wrong, never what was typed.</p>
+      )}
       {status.active && !status.notifications ? (
         <Notice tone="warn">Help can’t open until notifications are allowed for RememberMe in the phone’s settings.</Notice>
       ) : null}
@@ -63,7 +62,7 @@ export function PhoneLockWatchSetting() {
           <Notice tone="warn">
             This phone needs one more permission to open help by itself: full-screen notifications for RememberMe.
           </Notice>
-          <Button size="md" onClick={() => void openFullScreenSettings()}>
+          <Button onClick={() => void openFullScreenSettings()}>
             Allow full-screen help
           </Button>
         </>

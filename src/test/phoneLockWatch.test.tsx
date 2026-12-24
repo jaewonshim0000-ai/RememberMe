@@ -29,7 +29,7 @@ vi.mock('../lib/lockHelp', () => ({
 
 import { PhoneLockWatchSetting } from '../screens/setup/PhoneLockWatchSetting';
 
-const SWITCH = { name: 'Open help after wrong phone PINs' };
+const SWITCH = { name: 'Open help by itself' };
 
 describe('Open help after wrong phone PINs', () => {
   beforeEach(() => {

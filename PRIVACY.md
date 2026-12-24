@@ -45,11 +45,11 @@ On Android only:
 - **Alarms and reminders**: so reminders come on time.
 - **Run at startup**: to put "Tap for help" and reminders back after the phone restarts.
 - **Full-screen notification**: to open help over the lock screen after several wrong PINs (optional, see below).
-- **Device admin, "watch login attempts" only** (optional): if the Helper turns on "Open help after wrong phone PINs", Android tells RememberMe each time an unlock attempt is wrong or right. RememberMe never learns what was typed, and asks for no other device admin power. To uninstall RememberMe, first turn this setting off (or remove RememberMe under the phone's Settings → Security → Device admin apps).
+- **Device admin, "watch login attempts" only** (optional): if the Helper turns on "Open help by itself", Android tells RememberMe each time an unlock attempt is wrong or right. RememberMe never learns what was typed, and asks for no other device admin power. To uninstall RememberMe, first turn this setting off (or remove RememberMe under the phone's Settings → Security → Device admin apps).
 
 ## Deleting your information
 
-- **Settings and reset → Erase everything** deletes everything RememberMe has stored on the phone.
+- **Settings → New phone, or start again → Erase everything** deletes everything RememberMe has stored on the phone.
 - Uninstalling RememberMe deletes it too.
 - Backup files you saved elsewhere are yours to delete.
 
