@@ -33,7 +33,8 @@ export const fetchDemoMedia: DemoMediaLoader = async (backend) => {
     Object.entries(DEMO_MEDIA).map(async ([id, { file, mime }]) => {
       try {
         const res = await fetch(`${base}demo/${file}`);
-        if (!res.ok) return;
+        // The iPhone app serves its sound files with no status at all, and fails outright for a missing one.
+        if (!res.ok && res.status !== 0) return;
         const blob = new Blob([await res.arrayBuffer()], { type: mime });
         await backend.putMedia({ id, blob, mime, createdAt: Date.now() });
         stored.add(id);

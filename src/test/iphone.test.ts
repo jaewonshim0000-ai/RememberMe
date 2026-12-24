@@ -61,7 +61,7 @@ import { FileBackend } from '../lib/files';
 import { getVoiceInput } from '../lib/listen';
 import { lockHelpAvailable } from '../lib/lockHelp';
 import { iosNotifications, reminderStatus, setReminders } from '../lib/reminders';
-import { eraseEverything, loadAppData, seedSample, writesFor } from '../lib/repo';
+import { eraseEverything, fetchDemoMedia, loadAppData, seedSample, writesFor } from '../lib/repo';
 
 const DATA = 'rememberme/data.json';
 const NEXT = 'rememberme/data.next.json';
@@ -88,6 +88,17 @@ describe('saving on an iPhone', () => {
     expect(back).toMatchObject({ id: 'demo-maya', mime: 'image/jpeg', createdAt: 5 });
     expect([...(await blobBytes(back!.blob))]).toEqual([0, 255, 7]);
     expect(back!.blob.type).toBe('image/jpeg');
+  });
+
+  it("keeps the sample family's recordings, which arrive there without a status", async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('sam-message')) throw new TypeError('Load failed'); // how a missing file looks there
+      const sound = url.endsWith('.wav');
+      return { ok: !sound, status: sound ? 0 : 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
+    });
+    const { contacts, songs } = await seedSample(new FileBackend(), fetchDemoMedia).finally(() => vi.unstubAllGlobals());
+    expect(contacts.map((c) => c.voice?.id)).toEqual(['demo-maya-message', undefined, undefined]);
+    expect(songs.some((s) => s.audio)).toBe(true);
   });
 
   it('keeps the last good copy if a save is cut short', async () => {

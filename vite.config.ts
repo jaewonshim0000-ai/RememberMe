@@ -81,6 +81,8 @@ export default defineConfig(({ mode }) => ({
         },
   preview: { proxy: apiProxy },
   test: {
+    // Not the copies of the project under .claude/worktrees.
+    dir: 'src',
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
