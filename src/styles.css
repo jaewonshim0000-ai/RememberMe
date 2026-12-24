@@ -97,6 +97,15 @@ button {
   color: inherit;
 }
 
+/* A slow press presses the button. It doesn't select its words or open a menu. */
+button,
+a,
+summary {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 img {
   max-width: 100%;
 }

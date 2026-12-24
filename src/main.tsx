@@ -5,7 +5,10 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import './styles.css';
 import './person.css';
 import { App } from './App';
-import { isNative } from './lib/native';
+import { isIos, isNative } from './lib/native';
+import { allowSlowPresses } from './lib/slowPress';
+
+if (isIos()) allowSlowPresses();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
@@ -14,7 +17,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
 );
 
 // Cache the app shell so the basics keep working offline after the first load.
-// The Android app bundles its files, so it needs no worker.
+// The phone apps bundle their files, so they need no worker.
 if ('serviceWorker' in navigator && !isNative()) {
   if (import.meta.env.PROD) {
     window.addEventListener('load', () => {

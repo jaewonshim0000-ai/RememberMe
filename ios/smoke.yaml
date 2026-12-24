@@ -6,15 +6,20 @@ appId: com.familiarplace.app
 ---
 - launchApp:
     clearState: true
-- assertVisible: 'RememberMe'
+- extendedWaitUntil:
+    visible: '.*Look around first.*'
+    timeout: 60000
 - takeScreenshot: 01-welcome
 - tapOn: '.*Look around first.*'
 - extendedWaitUntil:
     visible: 'Hello, Peggy'
     timeout: 30000
 - takeScreenshot: 02-lock
-- tapOn: 'I need help'
-- assertVisible: 'Need a hand, Peggy\?'
+# A slow, firm press must work too: an iPhone ignores those by itself.
+- longPressOn: 'I need help'
+- extendedWaitUntil:
+    visible: 'Need a hand, Peggy\?'
+    timeout: 15000
 - takeScreenshot: 03-help
 - tapOn: 'Try my numbers again'
 

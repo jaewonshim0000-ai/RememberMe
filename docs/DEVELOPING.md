@@ -87,6 +87,8 @@ The same app again, in `ios/`. Building it needs a Mac, so `.github/workflows/ip
 
 With a Mac and Xcode, run `npm run ios:sync`, then `npx cap open ios`. After changing plugins, run `npm run ios:sync` on any computer and commit `ios/App/CapApp-SPM/Package.swift`.
 
+An iPhone ignores a press held for more than about half a second, so the app makes slow presses count (`src/lib/slowPress.ts`).
+
 What differs from Android: no help from the phone's lock screen and no one-tap calls (Apple allows neither), and no Have a chat.
 
 ## Check on a real phone

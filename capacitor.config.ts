@@ -6,6 +6,8 @@ const config: CapacitorConfig = {
   appId: 'com.familiarplace.app',
   appName: 'RememberMe',
   webDir: 'dist',
+  // Shows while the app opens, instead of a flash of white. The same cream as the first page.
+  backgroundColor: '#fff8ef',
   android: {
     // Reminders are the app's own Java here, so the notifications plugin stays out.
     includePlugins: [...SHARED, '@capacitor-community/speech-recognition'],
