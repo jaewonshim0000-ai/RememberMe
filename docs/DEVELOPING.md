@@ -106,6 +106,7 @@ Nothing here can be tested without one. Steps 7 to 9 are for Android only, and o
 9. Settings → Opening the app → **Open help by itself**: Android asks to activate RememberMe as a device admin app, so choose Activate. On Android 14 and later, if **Allow full-screen help** appears, tap it and allow it. Lock the phone and type a wrong PIN 4 times: help opens over the lock screen. Unlock with the right PIN, and the count starts again. To uninstall, turn this off first, or remove it under the phone's Settings → Security → Device admin apps.
 10. Add something to the day for **Just today**, a few minutes from now, with Settings → Reminders and calls → **Remind** on: the phone reminds you once. It doesn't come again the next day, or the same day next week.
 11. With the chat server reachable, Enjoy → **Chat** → **Tap to talk**: allow the microphone, say something, and the reply is spoken.
+12. On an iPhone, follow Settings → **If the iPhone won’t unlock** → Show only a few apps. In Assistive Access, RememberMe fills the screen above the Back button, 4 wrong numbers open help, and Call and a reminder both work. Only a real iPhone can show this, and nothing here has confirmed that reminders come through in that mode.
 
 ## How it works
 

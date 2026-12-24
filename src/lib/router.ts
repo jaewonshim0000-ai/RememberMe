@@ -48,6 +48,7 @@ export const SETUP_SECTIONS = [
   'chat',
   'settings',
   'opening',
+  'iphone',
   'privacy',
   'words',
   'reminders',

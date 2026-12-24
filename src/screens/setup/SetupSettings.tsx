@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, Bell, Check, Download, Eye, KeyRound, Type } from 'lucide-react';
+import { Archive, Bell, Check, Download, Eye, KeyRound, Smartphone, Type } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { ConfirmDialog, Modal } from '../../components/Modal';
@@ -17,7 +17,7 @@ import { speechAvailable } from '../../lib/playback';
 import { helpCardContact } from '../../lib/preview';
 import { remindersAvailable } from '../../lib/reminders';
 import { formatMonthDay, todayEntries } from '../../lib/schedule';
-import { HELPER_PIN_LENGTH, PIN_LENGTH } from '../../lib/session';
+import { AUTO_HELP_AFTER, HELPER_PIN_LENGTH, PIN_LENGTH } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import type { Prefs, TextSize } from '../../lib/types';
 import { OneTapCallSwitch, useOneTapCalls } from './CallPermission';
@@ -61,6 +61,7 @@ export function SetupSettings() {
           sub={security.lockEnabled ? `With ${who.name}’s ${PIN_LENGTH} numbers` : 'Straight to Today'}
           path="/setup/opening"
         />
+        {isIos() ? <Row lead={<Lead icon={Smartphone} />} name="If the iPhone won’t unlock" sub="Two ways to still reach help" path="/setup/iphone" /> : null}
         <Row lead={<Lead icon={Eye} />} name={`Without ${who.their} numbers`} sub={shownWords(data)} path="/setup/privacy" />
         <Row lead={<Lead icon={Type} />} name="Words and sound" sub={`${size} words, read aloud ${prefs.readAloud ? 'on' : 'off'}`} path="/setup/words" />
         <Row
@@ -183,6 +184,81 @@ export function SetupOpening() {
           }}
         />
       ) : null}
+    </HelperPage>
+  );
+}
+
+/**
+ * iPhones only: iOS never tells an app about wrong passcodes or lets one open
+ * over the lock screen, so this walks the helper through Apple's own ways round
+ * it. The steps follow Apple's guides, so check them against each new iOS.
+ */
+export function SetupIphone() {
+  const { data } = useStore();
+  const who = useWho();
+  const { lockEnabled } = data.security;
+  const contact = helpCardContact(data)?.name.trim();
+  return (
+    <HelperPage
+      title="If the iPhone won’t unlock"
+      look="question"
+      sub="An iPhone doesn’t let RememberMe open help over its lock screen. There are two ways round that."
+      back={SETTINGS}
+      tab="settings"
+    >
+      <Card>
+        <h2>1. Show only a few apps</h2>
+        <p className="h-sub">
+          Best if {who.name} forgets the passcode. Apple calls it Assistive Access.{' '}
+          {lockEnabled
+            ? `With the passcode off, RememberMe’s ${PIN_LENGTH} numbers are the only ones left, and ${AUTO_HELP_AFTER} wrong tries open help.`
+            : 'With the passcode off, there are no numbers left to remember.'}
+        </p>
+        <ol className="h-steps">
+          <li>
+            Finish setting up RememberMe, and allow the <b>microphone</b> and <b>reminders</b>. It can’t ask for them later.
+          </li>
+          <li>
+            In the iPhone’s Settings, open <b>Face ID & Passcode</b> and tap <b>Turn Passcode Off</b>.
+          </li>
+          <li>
+            Go back, then open <b>Accessibility</b>, <b>Assistive Access</b> and <b>Set Up Assistive Access</b>.
+          </li>
+          <li>
+            Add <b>RememberMe</b>, and add <b>Calls</b> so {who.they} can ring people.
+          </li>
+          <li>
+            Choose a passcode only you know, and add a <b>recovery Apple Account</b>. If you forget the passcode without one, the iPhone has to be reset.
+          </li>
+          <li>
+            Tap <b>Start Using Assistive Access</b>. To leave it, press the side button (or the Home button, if there is one) three times.
+          </li>
+          <li>Try Help, a call and a reminder before you hand it over.</li>
+        </ol>
+        <Notice tone="warn">With the passcode off, anyone holding the iPhone can open the apps you added.</Notice>
+      </Card>
+      {lockEnabled ? <Row lead={<Lead icon={Eye} />} name={`Without ${who.their} numbers`} sub={`Help shows: ${shownWords(data)}`} path="/setup/privacy" /> : null}
+      <Card>
+        <h2>2. Keep the passcode</h2>
+        <p className="h-sub">Apple’s Medical ID shows anyone who finds {who.them} who to ring, without the passcode.</p>
+        <ol className="h-steps">
+          <li>
+            Open the <b>Health</b> app, tap the picture at the top, then <b>Medical ID</b>.
+          </li>
+          <li>
+            Under <b>Emergency Contacts</b>, add {contact || 'the person to ring'}.
+          </li>
+          <li>
+            Tap <b>Edit</b>, and turn on <b>Show When Locked</b>.
+          </li>
+          <li>
+            Try it: lock the iPhone, swipe up, then tap <b>Emergency</b> and <b>Medical ID</b>.
+          </li>
+        </ol>
+      </Card>
+      <a className="h-link is-last" href="https://support.apple.com/guide/assistive-access-iphone/welcome/ios" target="_blank" rel="noopener noreferrer">
+        Apple’s guide to Assistive Access
+      </a>
     </HelperPage>
   );
 }

@@ -79,7 +79,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 - RememberMe makes **no medical claims**. It doesn't diagnose or treat anything.
 - **Have a chat is company, not care.** Claude can make mistakes, isn't a doctor, and can't call anyone by itself.
 - **The phone's own lock is the real protection.** RememberMe's PIN keeps out casual snooping, not a determined attacker.
-- **Android doesn't let apps replace its lock screen**, so RememberMe works alongside it instead. iPhones don't let apps add help there at all, so on an iPhone, help starts from RememberMe itself.
+- **Android doesn't let apps replace its lock screen**, so RememberMe works alongside it instead. iPhones don't let apps add help there at all, so on an iPhone, help starts from RememberMe itself. Settings → **If the iPhone won’t unlock** walks a Helper through Apple's own ways round that: Assistive Access, which RememberMe is made to fit, and Medical ID.
 - It still needs **testing with people living with memory difficulties and their care partners** before any wide rollout.
 
 ## Try it

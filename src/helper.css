@@ -344,6 +344,38 @@
   line-height: 1.25;
 }
 
+/* Things to do in order, somewhere else on the phone. */
+.h-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 1.125rem;
+  line-height: 1.39;
+}
+.h-steps li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: step;
+}
+.h-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #dfe9f5;
+  color: #183e6b;
+  font-weight: 700;
+  line-height: 1.75rem;
+  text-align: center;
+}
+
 /* Switches one under another, with a line between them. */
 .page-helper .card.is-switches {
   gap: 12px;

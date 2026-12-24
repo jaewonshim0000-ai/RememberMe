@@ -66,7 +66,7 @@ The build appears in App Store Connect → TestFlight after a few minutes. Add y
 
 ### What the iPhone app doesn't have
 
-- **Help from the phone's own lock screen**, and help after wrong phone PINs. Apple doesn't allow either. Help from RememberMe's own keypad works the same.
+- **Help from the phone's own lock screen**, and help after wrong phone PINs. Apple doesn't allow either. Help from RememberMe's own keypad works the same, and Settings → **If the iPhone won’t unlock** shows a Helper how to use Assistive Access and Medical ID instead.
 - **One-tap calls.** Tapping Call shows the iPhone's own "Call…" question first.
 - Recordings made on Android may not play on an older iPhone after moving a backup across.
 

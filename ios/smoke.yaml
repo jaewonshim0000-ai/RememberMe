@@ -74,3 +74,8 @@ appId: com.familiarplace.app
 - tapOn: 'Settings'
 - waitForAnimationToEnd
 - takeScreenshot: 10-helper-settings
+- tapOn: '.*the iPhone won.t unlock.*'
+- extendedWaitUntil:
+    visible: '.*Show only a few apps.*'
+    timeout: 15000
+- takeScreenshot: 11-helper-iphone

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1600,6 +1601,26 @@ describe('recording', () => {
     await user.click(screen.getByRole('button', { name: 'Change Their own message' }));
     await user.click(screen.getByRole('button', { name: 'Record it' }));
     expect(await screen.findByText(/Allow the microphone for this site in the browser's settings/)).toBeInTheDocument();
+  });
+});
+
+describe('when the phone won’t unlock (iPhone)', () => {
+  it('shows the helper Apple’s own ways round it, on an iPhone only', async () => {
+    const { user } = await unlockToSetup();
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    const row = () => screen.queryByRole('button', { name: /^If the iPhone won’t unlock/ });
+    expect(row()).not.toBeInTheDocument();
+    const platform = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    try {
+      await user.click(screen.getByRole('button', { name: 'Overview' }));
+      await user.click(screen.getByRole('button', { name: 'Settings' }));
+      await user.click(row()!);
+      expect(await screen.findByRole('heading', { name: 'If the iPhone won’t unlock' })).toBeInTheDocument();
+      expect(screen.getByText(/4 wrong tries open help/)).toBeInTheDocument();
+      expect(screen.getByText(/add Maya\.$/)).toBeInTheDocument();
+    } finally {
+      platform.mockRestore();
+    }
   });
 });
 

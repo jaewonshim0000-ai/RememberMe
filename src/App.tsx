@@ -35,7 +35,7 @@ import { SetupMemories, SetupMemoryEdit } from './screens/setup/SetupMemories';
 import { SetupMusic, SetupSongEdit } from './screens/setup/SetupMusic';
 import { SetupEachThing, SetupPrivacy } from './screens/setup/SetupPrivacy';
 import { HelperGate } from './screens/setup/HelperGate';
-import { SetupAgain, SetupBackup, SetupOpening, SetupReminders, SetupSettings, SetupWords } from './screens/setup/SetupSettings';
+import { SetupAgain, SetupBackup, SetupIphone, SetupOpening, SetupReminders, SetupSettings, SetupWords } from './screens/setup/SetupSettings';
 import { SetupDone, SetupWizard } from './screens/start/SetupWizard';
 import { Welcome } from './screens/start/Welcome';
 import { useTodayNote } from './components/TodayNote';
@@ -351,6 +351,8 @@ function SetupScreens() {
       return <SetupSettings />;
     case 'opening':
       return <SetupOpening />;
+    case 'iphone':
+      return <SetupIphone />;
     case 'privacy':
       return id === 'each' ? <SetupEachThing /> : <SetupPrivacy />;
     case 'words':
