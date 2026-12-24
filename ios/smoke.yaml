@@ -36,6 +36,13 @@ appId: com.familiarplace.app
 - takeScreenshot: 04-today
 - tapOn: 'Help'
 - tapOn: 'Family'
-- tapOn: '.*Maya.*'
-- assertVisible: "Hear Maya's message"
-- takeScreenshot: 05-maya
+# Her card, not "Call Maya" on the page before.
+- extendedWaitUntil:
+    visible: '.*My daughter.*'
+    timeout: 15000
+- takeScreenshot: 05-family
+- tapOn: '.*My daughter.*'
+- extendedWaitUntil:
+    visible: "Hear Maya's message"
+    timeout: 15000
+- takeScreenshot: 06-maya
