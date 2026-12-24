@@ -93,7 +93,7 @@ export function useOptionalMusic(): Music | null {
  */
 export function MusicProvider({ children }: { children: ReactNode }) {
   const { data, mediaUrl } = useStore();
-  const { session, route } = useNav();
+  const { session } = useNav();
   const elRef = useRef<HTMLAudioElement | null>(null);
   const silentRef = useRef<string | null>(null);
   /** Which recording the element holds now. */
@@ -116,9 +116,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
 
   const unlocked = session.unlocked;
-  const onCall = route.name === 'call';
   const currentAudioId = current?.audio.id ?? null;
-  const shouldPlay = want && unlocked && !busy && !onCall && !failed && currentAudioId !== null;
+  const shouldPlay = want && unlocked && !busy && !failed && currentAudioId !== null;
 
   const latest = useRef({ playable, playlist, current });
   latest.current = { playable, playlist, current };

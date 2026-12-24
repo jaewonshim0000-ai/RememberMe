@@ -140,7 +140,7 @@ Nothing here can be tested without one. Steps 7 to 9 are for Android only, and o
 
 ```
 src/
-  lib/          session, router, preview, schedule, db, repo, store, seed, media, playback, pin, backup,
+  lib/          session, router, preview, schedule, db, repo, store, media, playback, pin, backup,
                 wellbeing, activity, game, assistant, listen, lockHelp
   app/          navigation context and path helpers
   components/   the person's page and tiles, photos, sound, switches, dialogs, form fields, PIN pad
@@ -150,6 +150,6 @@ server/         the Have a chat server (Node, holds the Claude API key)
 android/        the Android app (Capacitor, plus native lock-screen help)
 ios/            the iPhone app (Capacitor)
 store/          icon, banner and screenshots for the store listings
-public/demo/    sample illustrations, voice clips and songs
+public/         pictures that come with the app, and the spoken "I need…" phrases
 docs/           design specs and implementation plans
 ```

@@ -16,7 +16,7 @@ export interface GamePicture {
   path?: string;
 }
 
-/** Everyday pictures bundled in public/demo/, used when there aren't enough personal photos. Never people. */
+/** Everyday pictures bundled in public/pictures/, used when there aren't enough personal photos. Never people. */
 export const FALLBACK_PICTURES: ReadonlyArray<{ file: string; label: string }> = [
   { file: 'cat.svg', label: 'A cat' },
   { file: 'piano.svg', label: 'A piano' },
@@ -52,7 +52,7 @@ export function personalPictures(data: AppData): GamePicture[] {
 }
 
 export function fallbackPictures(base: string): GamePicture[] {
-  return FALLBACK_PICTURES.map((p) => ({ key: `demo:${p.file}`, label: p.label, src: `${base}demo/${p.file}` }));
+  return FALLBACK_PICTURES.map((p) => ({ key: `picture:${p.file}`, label: p.label, src: `${base}pictures/${p.file}` }));
 }
 
 function shuffle<T>(items: readonly T[], random: () => number): T[] {

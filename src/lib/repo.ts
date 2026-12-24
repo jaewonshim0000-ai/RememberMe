@@ -11,8 +11,6 @@ import {
   emptyWellbeing,
   newSetup,
 } from './defaults';
-import { hashPin } from './pin';
-import { DEMO_MEDIA, SAMPLE_PIN, demoAppData } from './seed';
 import type { BackupContents } from './backup';
 import type { AppData, Approvals, AudioRef, MediaId, MediaRecord, PhotoRef, Security, SetupState } from './types';
 
@@ -22,30 +20,6 @@ interface Meta {
 }
 
 const META_VERSION = 2;
-
-export type DemoMediaLoader = (backend: Backend) => Promise<Set<MediaId>>;
-
-/** Loads the bundled sample media into local storage. Missing files are skipped. */
-export const fetchDemoMedia: DemoMediaLoader = async (backend) => {
-  const base = import.meta.env.BASE_URL ?? '/';
-  const stored = new Set<MediaId>();
-  await Promise.all(
-    Object.entries(DEMO_MEDIA).map(async ([id, { file, mime }]) => {
-      try {
-        const res = await fetch(`${base}demo/${file}`);
-        // The iPhone app serves its sound files with no status at all, and fails outright for a missing one.
-        if (!res.ok && res.status !== 0) return;
-        const blob = new Blob([await res.arrayBuffer()], { type: mime });
-        await backend.putMedia({ id, blob, mime, createdAt: Date.now() });
-        stored.add(id);
-      } catch {
-        // Offline on first load or a missing file: the app shows its
-        // missing-photo and missing-audio states instead.
-      }
-    }),
-  );
-  return stored;
-};
 
 /** Every media id referenced by the data. */
 export function mediaRefs(data: AppData): MediaId[] {
@@ -63,32 +37,6 @@ export function mediaRefs(data: AppData): MediaId[] {
   data.memories.forEach((m) => (add(m.photo), add(m.audio), m.stories?.forEach((s) => add(s.audio))));
   data.songs.forEach((s) => (add(s.photo), add(s.audio)));
   return Array.from(new Set(ids));
-}
-
-/** Clears references to media that could not be stored. */
-export function stripMissingMedia(data: AppData, available: Set<MediaId>): AppData {
-  const keep = <T extends PhotoRef | AudioRef | null>(ref: T): T | null => (ref && available.has(ref.id) ? ref : null);
-  return {
-    ...data,
-    profile: {
-      ...data.profile,
-      photo: keep(data.profile.photo),
-      voice: keep(data.profile.voice),
-      chapters: data.profile.chapters?.map((c) => ({ ...c, photo: keep(c.photo), stories: c.stories?.filter((s) => available.has(s.audio.id)) })),
-    },
-    home: {
-      ...data.home,
-      photo: keep(data.home.photo),
-      spaces: data.home.spaces.map((s) => ({ ...s, photo: keep(s.photo) })),
-    },
-    contacts: data.contacts.map((c) => ({ ...c, photo: keep(c.photo), voice: keep(c.voice) })),
-    routines: data.routines.map((r) => ({
-      ...r,
-      steps: r.steps.map((s) => ({ ...s, photo: keep(s.photo), audio: keep(s.audio) })),
-    })),
-    memories: data.memories.map((m) => ({ ...m, photo: keep(m.photo), audio: keep(m.audio), stories: m.stories?.filter((s) => available.has(s.audio.id)) })),
-    songs: data.songs.map((s) => ({ ...s, photo: keep(s.photo), audio: keep(s.audio) })),
-  };
 }
 
 export type Slice = keyof AppData;
@@ -128,36 +76,20 @@ export async function writeAll(backend: Backend, data: AppData): Promise<void> {
   await backend.write(writes);
 }
 
-async function sampleSecurity(): Promise<Security> {
-  return { personPin: await hashPin(SAMPLE_PIN), helperPin: null, lockEnabled: true, lockHelp: true };
-}
-
-/** Deletes everything, then loads the fictional sample family. */
-export async function seedSample(backend: Backend, loader: DemoMediaLoader): Promise<AppData> {
-  await backend.clearAll();
-  const available = await loader(backend);
-  const data: AppData = { ...stripMissingMedia(demoAppData(), available), security: await sampleSecurity() };
-  await writeAll(backend, data);
-  return data;
-}
-
 export async function loadAppData(backend: Backend): Promise<AppData> {
   const meta = await backend.getKV<Meta>('meta');
-  if (!meta?.seeded) {
-    // A new install: start empty. The sample family loads only when asked for.
-    const data = emptyAppData();
-    await writeAll(backend, data);
-    return data;
-  }
+  const setup = await backend.getKV<SetupState>('setup');
+  // A new install, or one still holding the made-up family that early versions came with.
+  // (Saved before there was a set-up at all: kept, and set-up starts from it.)
+  if (!meta?.seeded || (setup?.mode as string) === 'sample') return eraseEverything(backend);
 
-  const [profile, home, schedule, approvals, prefs, security, setup, contacts, routines, memories, songs, wellbeing, assistant] = await Promise.all([
+  const [profile, home, schedule, approvals, prefs, security, contacts, routines, memories, songs, wellbeing, assistant] = await Promise.all([
     backend.getKV<AppData['profile']>('profile'),
     backend.getKV<AppData['home']>('home'),
     backend.getKV<AppData['schedule']>('schedule'),
     backend.getKV<Approvals>('approvals'),
     backend.getKV<AppData['prefs']>('prefs'),
     backend.getKV<Security>('security'),
-    backend.getKV<SetupState>('setup'),
     backend.getAll<AppData['contacts'][number]>('contacts'),
     backend.getAll<AppData['routines'][number]>('routines'),
     backend.getAll<AppData['memories'][number]>('memories'),
@@ -166,7 +98,7 @@ export async function loadAppData(backend: Backend): Promise<AppData> {
     backend.getKV<AppData['assistant']>('assistant'),
   ]);
 
-  const data: AppData = {
+  return {
     profile: { ...emptyProfile(), ...profile },
     home: { ...emptyPlace(), ...home },
     schedule: { ...emptySchedule(), ...schedule },
@@ -183,16 +115,6 @@ export async function loadAppData(backend: Backend): Promise<AppData> {
     wellbeing: { ...emptyWellbeing(), ...wellbeing },
     assistant: { ...defaultAssistant(), ...assistant },
   };
-
-  if (!setup) {
-    // Saved before Foundation, so this is the demo profile: open it as the sample family.
-    data.setup = { mode: 'sample', wizardStep: null, lastBackupAt: null };
-    data.security = await sampleSecurity();
-    const writes = writesFor(data, ['security', 'setup']);
-    writes.kv = { ...writes.kv, meta: { seeded: true, version: META_VERSION } satisfies Meta };
-    await backend.write(writes);
-  }
-  return data;
 }
 
 /** Deletes everything and starts with a blank profile and an empty locked preview. */

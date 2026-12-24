@@ -183,7 +183,7 @@ export function SetupEachThing() {
   return (
     <HelperPage className="is-close" title="Choose each thing" sub={`Green shows without ${who.their} numbers.`} back={{ words: 'Back', path: '/setup/privacy' }} tab="settings" problem={problem}>
       <ShowSwitches run={run} />
-      {data.prefs.callMode === 'phone' && showing(data, 'contact').on ? <p className="h-note">Calling may show the number on the screen.</p> : null}
+      {showing(data, 'contact').on ? <p className="h-note">Calling may show the number on the screen.</p> : null}
       {ownHelpMessage(data.approvals) ? <p className="h-note">{who.Their} help message always shows, in the words you wrote.</p> : null}
       <Button className="is-last" icon={Eye} onClick={() => setPreviewing(true)}>
         See what {who.name} sees

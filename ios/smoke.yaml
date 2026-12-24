@@ -1,81 +1,116 @@
 # Taps through the real iPhone app in a simulator (.github/workflows/iphone.yml).
-# Covers what the other tests can't: saving to the phone's own files, checking a
-# PIN, and everything still being there after the app is closed.
+# Covers what the other tests can't: typing on the iPhone's keyboard, saving to
+# the phone's own files, checking a PIN, and everything still being there after
+# the app is closed.
 # "Help" is on Today by day and by night, so this works at any hour.
+# The PINs leave out 1, 3 and 6, which "Step 1 of 6" also shows.
 appId: com.familiarplace.app
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: '.*Look around first.*'
+    visible: 'Set up for someone'
     timeout: 60000
 - takeScreenshot: 01-welcome
-- tapOn: '.*Look around first.*'
+- tapOn: 'Set up for someone'
 - extendedWaitUntil:
-    visible: 'Hello, Peggy'
-    timeout: 30000
-- takeScreenshot: 02-lock
-# A slow, firm press must work too: an iPhone ignores those by itself.
-- longPressOn: 'I need help'
-- extendedWaitUntil:
-    visible: 'Need a hand, Peggy\?'
+    visible: 'First, choose your helper PIN'
     timeout: 15000
-- takeScreenshot: 03-help
-- tapOn: 'Try my numbers again'
+- repeat:
+    times: 2
+    commands:
+      - tapOn: '2'
+      - tapOn: '5'
+      - tapOn: '4'
+      - tapOn: '7'
+      - tapOn: '8'
+      - tapOn: '9'
+- extendedWaitUntil:
+    visible: 'Who is this phone for\?'
+    timeout: 15000
+- tapOn: 'The name they like to be called'
+- inputText: 'Peggy'
+- takeScreenshot: 02-typing
+# Puts the keyboard away.
+- tapOn: 'Who is this phone for\?'
+- tapOn: 'Next'
+- extendedWaitUntil:
+    visible: 'Choose Peggy.s 4 numbers'
+    timeout: 15000
+- repeat:
+    times: 2
+    commands:
+      - tapOn: '2'
+      - tapOn: '5'
+      - tapOn: '8'
+      - tapOn: '0'
+- extendedWaitUntil:
+    visible: 'Where does Peggy live\?'
+    timeout: 15000
+- tapOn: 'Skip for now'
+- extendedWaitUntil:
+    visible: 'Who should Peggy call if they need help\?'
+    timeout: 15000
+- tapOn: 'Skip for now'
+- extendedWaitUntil:
+    visible: 'What shows without their numbers\?'
+    timeout: 15000
+- tapOn: 'Finish'
+- extendedWaitUntil:
+    visible: 'Peggy.s phone is ready'
+    timeout: 15000
+- takeScreenshot: 03-ready
 
-# Closed and opened again: the family must still be there.
+# The look round the helper's pages.
+- tapOn: '.*Show me around.*'
+- extendedWaitUntil:
+    visible: 'These three are always here.*'
+    timeout: 15000
+- takeScreenshot: 04-tour
+- tapOn: 'Next'
+- tapOn: 'Next'
+- extendedWaitUntil:
+    visible: 'Tap a page to fill it in.*'
+    timeout: 15000
+- takeScreenshot: 05-tour-pages
+- tapOn: 'Skip'
+- tapOn: 'Settings'
+- tapOn: '.*the iPhone won.t unlock.*'
+- extendedWaitUntil:
+    visible: '.*Show only a few apps.*'
+    timeout: 15000
+- takeScreenshot: 06-helper-iphone
+
+# Closed and opened again: everything must still be there.
 - stopApp
 - launchApp:
     stopApp: false
     clearState: false
 - extendedWaitUntil:
-    visible: 'Hello, Peggy'
+    visible: 'I need help'
     timeout: 30000
+- takeScreenshot: 07-lock
+# A slow, firm press must work too: an iPhone ignores those by itself.
+- longPressOn: 'I need help'
+- extendedWaitUntil:
+    visible: 'Need a hand.*'
+    timeout: 15000
+- takeScreenshot: 08-help
+# The recorded words that come with the app.
+- tapOn: 'I need.*'
+- tapOn: 'In pain'
+- tapOn: 'Say it aloud'
+- waitForAnimationToEnd
+- assertNotVisible: ".*couldn.t.*"
+- takeScreenshot: 09-need
+- tapOn: 'Close'
+- tapOn: 'Back to help'
+- tapOn: 'Try my numbers again'
 - tapOn: '2'
 - tapOn: '5'
 - tapOn: '8'
 - tapOn: '0'
 - extendedWaitUntil:
-    visible: 'Help'
+    visible: '.*, Peggy'
     timeout: 15000
-- takeScreenshot: 04-today
-- tapOn: 'Help'
-- tapOn: 'Family'
-# Her card, not "Call Maya" on the page before.
-- extendedWaitUntil:
-    visible: '.*My daughter.*'
-    timeout: 15000
-- takeScreenshot: 05-family
-- tapOn: '.*My daughter.*'
-- extendedWaitUntil:
-    visible: "Hear Maya's message"
-    timeout: 15000
-- takeScreenshot: 06-maya
-- tapOn: "Hear Maya's message"
-- extendedWaitUntil:
-    visible: '.*you.re at home with Biscuit.*'
-    timeout: 15000
-- assertNotVisible: ".*couldn't.*"
-- takeScreenshot: 07-message
-# The helper's pages.
-- tapOn: 'Help'
-- tapOn: 'You'
-- extendedWaitUntil:
-    visible: 'For my helper'
-    timeout: 15000
-- tapOn: 'For my helper'
-- extendedWaitUntil:
-    visible: 'What would you like to do\?'
-    timeout: 15000
-- takeScreenshot: 08-helper-overview
-- tapOn: 'Pages'
-- waitForAnimationToEnd
-- takeScreenshot: 09-helper-pages
-- tapOn: 'Settings'
-- waitForAnimationToEnd
-- takeScreenshot: 10-helper-settings
-- tapOn: '.*the iPhone won.t unlock.*'
-- extendedWaitUntil:
-    visible: '.*Show only a few apps.*'
-    timeout: 15000
-- takeScreenshot: 11-helper-iphone
+- takeScreenshot: 10-today

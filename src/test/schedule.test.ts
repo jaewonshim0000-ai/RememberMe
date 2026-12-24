@@ -12,11 +12,11 @@ import {
   toggleDone,
   isValidTime, nextUp, partOfDay, pausedStep, todayEntries, upNext } from '../lib/schedule';
 import { dayKey, noteUntil, timeInNote } from '../lib/schedule';
-import { demoAppData } from '../lib/seed';
+import { familyData } from './family';
 import { splitStep } from '../screens/companion/RoutineViews';
 
 describe('schedule', () => {
-  const data = demoAppData();
+  const data = familyData();
   const entries = todayEntries(data.schedule, data.routines, new Date(2026, 10, 15));
 
   it('merges plain items and timed routines in time order', () => {
@@ -200,7 +200,7 @@ describe('the time a note mentions', () => {
 
 describe('ticking off the plan', () => {
   it('counts only on the day, moves Next up on, and can be undone', () => {
-    const data = demoAppData();
+    const data = familyData();
     const noon = new Date(2026, 10, 16, 12, 5);
     const lunch = (s = data.schedule, now = noon) => todayEntries(s, [], now).find((e) => e.label === 'Lunch')!;
     const ticked = toggleDone(data.schedule, lunch(), noon);
@@ -213,7 +213,7 @@ describe('ticking off the plan', () => {
 
 describe('people through the week', () => {
   it('finds when someone is next in the plan, by whole name', () => {
-    const { schedule } = demoAppData();
+    const { schedule } = familyData();
     const items = [
       { id: 'a', time: '15:00', label: 'Tea with Maya', days: [4] },
       { id: 'b', time: '10:00', label: "Sam's visit", days: [1] },

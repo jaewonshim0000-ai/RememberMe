@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Flash } from '../../app/nav';
 import { Big, Foot, LockNote, Page, Title } from '../../components/Page';
-import { CallButton, Calling } from '../../components/PhoneCall';
+import { CallButton } from '../../components/PhoneCall';
 import { Photo } from '../../components/Photo';
 import { AudioButton, ReadAloudButton } from '../../components/Sound';
 import { supportTiles, Tiles } from '../../components/Tiles';
@@ -17,7 +17,7 @@ import type { TileId } from '../../lib/types';
  * explicitly approved values. They never import the store's full records.
  */
 
-export type LockedScreenId = 'help' | TileId | 'call';
+export type LockedScreenId = 'help' | TileId;
 
 export interface LockedProps {
   preview: LockedPreview;
@@ -26,7 +26,7 @@ export interface LockedProps {
   /** Returns to the keypad. Absent in the setup preview. */
   onTryPin?: () => void;
   flash?: Flash;
-  /** In the setup preview, a call never leaves the app, even in phone mode. */
+  /** In the setup preview, nobody is really called. */
   previewMode?: boolean;
   /** Opens another screen that is safe while locked (the "I need…" board, the message). */
   openPath?: (path: string) => void;
@@ -42,8 +42,6 @@ export function LockedExperience(props: LockedProps) {
       return <LockedYou {...props} />;
     case 'routine':
       return <LockedDay {...props} />;
-    case 'call':
-      return <LockedCall {...props} />;
     default:
       return <LockedHelp {...props} />;
   }
@@ -69,16 +67,16 @@ function approved(preview: LockedPreview, photo: LockedPhoto | null | undefined)
 }
 
 /** Calls the person approved for before unlock, if calling them is allowed. */
-function CallThem({ preview, go, previewMode, card = false }: LockedProps & { card?: boolean }) {
+function CallThem({ preview, previewMode, card = false }: LockedProps & { card?: boolean }) {
   const c = preview.contact;
   if (!c?.call) return null;
   const photo = approved(preview, c.photo);
   return (
     <CallButton
-      call={previewMode ? { mode: 'demo' } : c.call}
+      call={c.call}
       name={c.name}
       photo={card && photo ? <Photo photo={{ id: photo.id, alt: '' }} kind="person" /> : undefined}
-      onDemo={() => go('call')}
+      pretend={previewMode}
     />
   );
 }
@@ -207,20 +205,5 @@ function LockedDay(props: LockedProps) {
         </>
       ) : null}
     </LockedDetail>
-  );
-}
-
-function LockedCall(props: LockedProps) {
-  const { preview, go } = props;
-  const c = preview.contact;
-  if (!c?.call) return <LockedFamily {...props} />;
-  const photo = approved(preview, c.photo);
-  return (
-    <Calling
-      photo={photo ? <Photo photo={photo} kind="person" name={c.name ?? undefined} className="page-face" /> : null}
-      name={c.name}
-      relationship={c.relationship}
-      onEnd={() => go('help')}
-    />
   );
 }

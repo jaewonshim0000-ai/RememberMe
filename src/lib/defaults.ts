@@ -53,7 +53,7 @@ export function emptySchedule(): Schedule {
 }
 
 export function defaultPrefs(): Prefs {
-  return { textSize: 'standard', readAloud: true, callMode: 'phone', backgroundMusic: false, gameCards: 6 };
+  return { textSize: 'standard', readAloud: true, backgroundMusic: false, gameCards: 6 };
 }
 
 /** A blank profile with an empty locked preview. */

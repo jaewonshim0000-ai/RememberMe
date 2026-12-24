@@ -61,7 +61,8 @@ import { FileBackend } from '../lib/files';
 import { getVoiceInput } from '../lib/listen';
 import { lockHelpAvailable } from '../lib/lockHelp';
 import { iosNotifications, reminderStatus, setReminders } from '../lib/reminders';
-import { eraseEverything, fetchDemoMedia, loadAppData, seedSample, writesFor } from '../lib/repo';
+import { eraseEverything, loadAppData, writesFor } from '../lib/repo';
+import { seedFamily } from './family';
 
 const DATA = 'rememberme/data.json';
 const NEXT = 'rememberme/data.next.json';
@@ -78,27 +79,14 @@ describe('saving on an iPhone', () => {
     const backend = await openBackend();
     expect(backend).toBeInstanceOf(FileBackend);
     expect((await loadAppData(backend)).setup.mode).toBe('new');
-    const saved = await seedSample(backend, async (b) => {
-      await b.putMedia({ ...photo, id: 'demo-maya' });
-      return new Set(['demo-maya']);
-    });
+    const saved = await seedFamily(backend, []);
+    await backend.putMedia({ ...photo, id: 'demo-maya' });
     const reopened = await openBackend();
     expect(await loadAppData(reopened)).toEqual(saved);
     const back = await reopened.getMedia('demo-maya');
     expect(back).toMatchObject({ id: 'demo-maya', mime: 'image/jpeg', createdAt: 5 });
     expect([...(await blobBytes(back!.blob))]).toEqual([0, 255, 7]);
     expect(back!.blob.type).toBe('image/jpeg');
-  });
-
-  it("keeps the sample family's recordings, which arrive there without a status", async () => {
-    vi.stubGlobal('fetch', async (url: string) => {
-      if (url.includes('sam-message')) throw new TypeError('Load failed'); // how a missing file looks there
-      const sound = url.endsWith('.wav');
-      return { ok: !sound, status: sound ? 0 : 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
-    });
-    const { contacts, songs } = await seedSample(new FileBackend(), fetchDemoMedia).finally(() => vi.unstubAllGlobals());
-    expect(contacts.map((c) => c.voice?.id)).toEqual(['demo-maya-message', undefined, undefined]);
-    expect(songs.some((s) => s.audio)).toBe(true);
   });
 
   it('keeps the last good copy if a save is cut short', async () => {

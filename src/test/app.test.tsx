@@ -6,9 +6,9 @@ import { App } from '../App';
 import { encodeBackup } from '../lib/backup';
 import { MemoryBackend } from '../lib/db';
 import { DEFAULT_HELP_MESSAGE } from '../lib/preview';
-import { collectBackup, loadAppData, seedSample, type DemoMediaLoader } from '../lib/repo';
-import { DEMO_MEDIA, SAMPLE_PIN } from '../lib/seed';
+import { collectBackup, loadAppData } from '../lib/repo';
 import type { MediaRecord } from '../lib/types';
+import { FAMILY_PIN, HELPER_PIN, seedFamily } from './family';
 
 // The Android lock-screen plugin. By default it behaves like a browser (not available).
 const lockHelp = vi.hoisted(() => ({
@@ -36,20 +36,11 @@ vi.mock('../lib/lockHelp', () => ({
   openFullScreenSettings: () => Promise.resolve(),
 }));
 
-const loader: DemoMediaLoader = async (backend) => {
-  const ids = new Set<string>();
-  for (const [id, { mime }] of Object.entries(DEMO_MEDIA)) {
-    await backend.putMedia({ id, blob: new Blob(['x'], { type: mime }), mime, createdAt: 0 });
-    ids.add(id);
-  }
-  return ids;
-};
-
 async function renderApp() {
   const user = userEvent.setup();
   const backend = new MemoryBackend();
-  await seedSample(backend, loader);
-  render(<App backend={backend} loader={loader} />);
+  await seedFamily(backend);
+  render(<App backend={backend} />);
   await screen.findByRole('heading', { name: 'Hello, Peggy' });
   return { user, backend };
 }
@@ -91,19 +82,23 @@ function goToHash(path: string) {
   });
 }
 
+/** Straight to a helper page, with the helper PIN if it asks. */
+async function openSetup(user: ReturnType<typeof userEvent.setup>, path: string) {
+  goToHash(path);
+  if (screen.queryByRole('heading', { name: 'Helper PIN' })) await openGate(user);
+}
+
 async function renderFresh(backend: MemoryBackend = new MemoryBackend()) {
   const user = userEvent.setup();
-  render(<App backend={backend} loader={loader} />);
+  render(<App backend={backend} />);
   await screen.findByRole('heading', { name: 'RememberMe' });
   return { user, backend };
 }
 
-const HELPER_PIN = '246810';
-
 /** Runs the first-run wizard: helper PIN, name, their PIN (or none), skip home and contact. */
 async function quickSetup(
   user: ReturnType<typeof userEvent.setup>,
-  { pin = '1357', name = 'Ada' }: { pin?: string | null; name?: string } = {},
+  { pin = '1357', name = 'Ada', offer = false }: { pin?: string | null; name?: string; offer?: boolean } = {},
 ) {
   await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
   await screen.findByRole('heading', { name: 'First, choose your helper PIN' });
@@ -127,6 +122,8 @@ async function quickSetup(
     await user.click(screen.getByRole('button', { name: 'Finish' }));
   }
   await screen.findByRole('heading', { name: `${name}’s phone is ready` });
+  // Stops at the last page, with what it offers.
+  if (offer) return;
   await user.click(screen.getByRole('button', { name: `Give the phone to ${name}` }));
   await screen.findByRole('heading', { name: TODAY });
   expect(screen.getByText(greeting(name))).toBeInTheDocument();
@@ -134,8 +131,9 @@ async function quickSetup(
 
 async function unlockToSetup() {
   const ctx = await renderApp();
-  await ctx.user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+  await enterPin(ctx.user, FAMILY_PIN);
   await openHelper(ctx.user);
+  await openGate(ctx.user);
   return ctx;
 }
 
@@ -147,13 +145,6 @@ function setVisibility(state: 'hidden' | 'visible') {
 }
 
 describe('simulated lock screen', () => {
-  it('offers the sample PIN in sample mode, with no demo banner', async () => {
-    await renderApp();
-    expect(screen.queryByText('Demo phone lock screen')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sample family · PIN 2580' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'I need help' })).toBeInTheDocument();
-  });
-
   it('three wrong PINs keep the keypad; the fourth opens help', async () => {
     const { user } = await renderApp();
     for (let i = 1; i <= 3; i++) {
@@ -215,7 +206,7 @@ describe('simulated lock screen', () => {
     const { user } = await renderApp();
     await enterPin(user, '1111');
     await enterPin(user, '2222');
-    await enterPin(user, SAMPLE_PIN);
+    await enterPin(user, FAMILY_PIN);
     expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
     expect(screen.getByText(greeting('Peggy'))).toBeInTheDocument();
     await lockNow(user);
@@ -225,7 +216,7 @@ describe('simulated lock screen', () => {
 });
 
 describe('locked help views', () => {
-  it('Family shows the approved contact and a demo call that never dials', async () => {
+  it('Family shows only the approved contact, with a call', async () => {
     const { user } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'I need help' }));
     await user.click(screen.getByRole('button', { name: /^Family/ }));
@@ -235,13 +226,8 @@ describe('locked help views', () => {
     expect(screen.queryByText('Sam')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Hear Maya's message" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Hear Sam's message" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Call Maya/ }));
-    expect(screen.getByText('Calling…')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Maya' })).toBeInTheDocument();
-    expect(screen.getByText('Sample family: no real call is being made.')).toBeInTheDocument();
-    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
-    expect(screen.queryByText(/07700/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Stop calling' }));
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toHaveAttribute('href', 'tel:07700900123');
+    await user.click(screen.getByRole('button', { name: 'Back to help' }));
     expect(screen.getByRole('heading', { name: /^Need a hand/ })).toBeInTheDocument();
   });
 
@@ -268,7 +254,7 @@ describe('locked help views', () => {
     await user.click(screen.getByRole('button', { name: /^You/ }));
     expect(screen.getByRole('heading', { name: "You're Peggy" })).toBeInTheDocument();
     expect(screen.queryByText(/taught piano/)).not.toBeInTheDocument();
-    // Their own recorded message isn't allowed before unlock in the sample family.
+    // Their own recorded message isn't allowed before unlock.
     expect(screen.queryByRole('button', { name: 'Hear my message' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to help' }));
     await user.click(screen.getByRole('button', { name: /^Family/ }));
@@ -280,7 +266,7 @@ describe('locked help views', () => {
 
   it('opening a private route while locked returns to help without showing it', async () => {
     await renderApp();
-    for (const path of ['/home', '/family/contact-maya', '/setup/privacy', '/call/contact-maya', '/today']) {
+    for (const path of ['/home', '/family/contact-maya', '/setup/privacy', '/today']) {
       goToHash(path);
       expect(screen.getByRole('heading', { name: /^Need a hand/ })).toBeInTheDocument();
       expect(screen.getByText(/That stays private until you type your numbers/)).toBeInTheDocument();
@@ -302,7 +288,7 @@ describe('daily companion', () => {
 
   async function unlock() {
     const ctx = await renderApp();
-    await ctx.user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(ctx.user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
     return ctx;
   }
@@ -347,7 +333,7 @@ describe('daily companion', () => {
     expect(screen.getByRole('heading', { name: TODAY })).toBeInTheDocument();
   });
 
-  it('Family leads to each person, and uses demo calls for the sample family', async () => {
+  it('Family leads to each person, and to calling them', async () => {
     const { user } = await unlock();
     await user.click(screen.getByRole('button', { name: /^Family/ }));
     expect(screen.getByText('Priya')).toBeInTheDocument();
@@ -356,10 +342,7 @@ describe('daily companion', () => {
     await user.click(screen.getByRole('button', { name: 'More about Sam' }));
     expect(screen.getByText(/^Phone: 07700 900\d+$/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to Sam' }));
-    await user.click(screen.getByRole('button', { name: /Call Sam/ }));
-    expect(screen.getByText('Calling…')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sam' })).toBeInTheDocument();
-    expect(screen.getByText('Sample family: no real call is being made.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Sam/ })).toHaveAttribute('href', expect.stringMatching(/^tel:07700900\d+$/));
   });
 
   it('steps through a guided routine and resumes where it was left', async () => {
@@ -441,11 +424,11 @@ describe('daily companion', () => {
 
   it('a helper can say who is in a photo and add facts about a person', async () => {
     const { user, backend } = await unlock();
-    goToHash('/setup/memories/memory-garden');
+    await openSetup(user, '/setup/memories/memory-garden');
     await user.click(within(await screen.findByRole('group', { name: 'Who is in it?' })).getByRole('button', { name: 'Priya' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
-    goToHash('/setup/family/contact-priya');
+    await openSetup(user, '/setup/family/contact-priya');
     await user.click(await screen.findByText('More about Priya'));
     await user.click(screen.getByRole('button', { name: 'Add a fact' }));
     await user.type(screen.getByLabelText('Fact 3'), 'Has a dog called Moss.');
@@ -539,7 +522,7 @@ describe('daily companion', () => {
 
   it('a helper can move a highlight on the photo, or change their mind', async () => {
     const { user, backend } = await unlock();
-    goToHash('/setup/home/space-kitchen');
+    await openSetup(user, '/setup/home/space-kitchen');
     const spot = async () => (await backend.getKV<{ spaces: Array<{ hotspots: Array<{ id: string; x: number; y: number }> }> }>('home'))!.spaces[0].hotspots.find((h) => h.id === 'hs-tea');
     await user.click(await screen.findByRole('button', { name: '2: Tea bags' }));
     // Only the one that was tapped is open.
@@ -559,14 +542,14 @@ describe('daily companion', () => {
     await screen.findByText('Saved');
     expect(await spot()).toMatchObject({ x: 50, y: 20 });
     // Nothing was added by that tap.
-    goToHash('/setup/home/space-kitchen');
+    await openSetup(user, '/setup/home/space-kitchen');
     await screen.findByRole('button', { name: '2: Tea bags' });
     expect(document.querySelectorAll('.hotspot')).toHaveLength(4);
   });
 
   it('opens what a helper has just added, and keeps the rest folded', async () => {
     const { user } = await unlock();
-    goToHash('/setup/routine/routine-go-out');
+    await openSetup(user, '/setup/routine/routine-go-out');
     await user.click(await screen.findByRole('button', { name: 'Add a step' }));
     const open = () => Array.from(document.querySelectorAll('.edit-fold[open] .edit-fold-title'), (t) => t.textContent);
     expect(open()).toEqual(['A new step']);
@@ -579,7 +562,7 @@ describe('daily companion', () => {
 
   it('tells their life story a chapter at a time, and a helper can add to it', async () => {
     const { user } = await unlock();
-    goToHash('/setup/you');
+    await openSetup(user, '/setup/you');
     await user.click(await screen.findByRole('button', { name: 'Add to her life story' }));
     await user.click(await screen.findByRole('button', { name: 'Remove chapter 2' }));
     await user.click(screen.getByRole('button', { name: 'Move chapter 3 up' }));
@@ -588,7 +571,7 @@ describe('daily companion', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
     // Saving the name and photo doesn't undo the story.
-    goToHash('/setup/you/name');
+    await openSetup(user, '/setup/you/name');
     fireEvent.change(await screen.findByLabelText('Her birthday'), { target: { value: '1938-06-01' } });
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -636,7 +619,7 @@ describe('daily companion', () => {
     const { user } = await unlock();
     await user.click(screen.getByRole('button', { name: 'Help' }));
     expect(screen.getByRole('heading', { name: 'Need a hand, Peggy?' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Call Maya' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Call Maya' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Home/ }));
     expect(screen.getByText('14 Elm Street')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to help' })).toBeInTheDocument();
@@ -653,7 +636,7 @@ describe('through the day', () => {
 
   const unlock = async () => {
     const ctx = await renderApp();
-    await ctx.user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(ctx.user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
     return ctx;
   };
@@ -677,7 +660,7 @@ describe('through the day', () => {
     await user.click(screen.getByRole('button', { name: 'Breathe with me' }));
     await user.click(screen.getByRole('button', { name: 'Stop' }));
     expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
-    goToHash('/setup/routine/night');
+    await openSetup(user, '/setup/routine/night');
     await user.type(await screen.findByLabelText('Your words'), 'Maya will ring after breakfast.');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -731,13 +714,13 @@ describe('through the day', () => {
     vi.setSystemTime(new Date(2026, 10, 16, 14, 0));
     const { user } = await unlock();
     expect(screen.queryByRole('button', { name: 'Get ready' })).not.toBeInTheDocument();
-    goToHash('/setup/routine');
+    await openSetup(user, '/setup/routine');
     await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
     await user.click(await screen.findByText('How long, and getting ready'));
     await user.selectOptions(screen.getByLabelText('Steps to get ready first'), 'Make a cup of tea');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
-    goToHash('/setup/routine/routine-tea');
+    await openSetup(user, '/setup/routine/routine-tea');
     await user.type((await screen.findAllByLabelText('Words on the button when it’s done'))[0], 'The kettle is on');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -760,7 +743,7 @@ describe('through the day', () => {
     const card = screen.getByRole('region', { name: 'Next' });
     expect(card).toHaveTextContent('Tea with Maya');
     expect(card.querySelector('img')).toBeInTheDocument();
-    goToHash('/setup/routine');
+    await openSetup(user, '/setup/routine');
     await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
     await user.click(await screen.findByText('How long, and getting ready'));
     await user.selectOptions(screen.getByLabelText('How long?'), 'About 2 hours');
@@ -779,7 +762,7 @@ describe('through the day', () => {
   it('wishes them a happy birthday on the day only', async () => {
     vi.setSystemTime(new Date(2027, 5, 1, 9, 0));
     const { user } = await unlock();
-    goToHash('/setup/you/name');
+    await openSetup(user, '/setup/you/name');
     fireEvent.change(await screen.findByLabelText('Her birthday'), { target: { value: '1938-06-01' } });
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -794,7 +777,7 @@ describe('through the day', () => {
   it('does not ask for a finished routine again the same day', async () => {
     vi.setSystemTime(new Date(2026, 10, 16, 12, 45));
     const { user } = await unlock();
-    goToHash('/setup/routine/routine-tea');
+    await openSetup(user, '/setup/routine/routine-tea');
     fireEvent.change(await screen.findByLabelText('What time?'), { target: { value: '13:00' } });
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -810,7 +793,7 @@ describe('through the day', () => {
     vi.setSystemTime(new Date(2026, 10, 16, 14, 0)); // Monday
     const { user } = await unlock();
     expect(screen.getByRole('region', { name: 'Next' })).toHaveTextContent('Tea with Maya');
-    goToHash('/setup/routine');
+    await openSetup(user, '/setup/routine');
     await user.click(await screen.findByRole('button', { name: 'Change Tea with Maya' }));
     const days = await screen.findByRole('group', { name: 'Days for Tea with Maya' });
     await user.click(within(days).getByRole('button', { name: 'Choose days' }));
@@ -830,7 +813,7 @@ describe('through the day', () => {
   it('keeps a routine to its days, but still lets the person start it on others', async () => {
     vi.setSystemTime(new Date(2026, 10, 16, 9, 30)); // Monday
     const { user } = await unlock();
-    goToHash('/setup/routine/routine-go-out');
+    await openSetup(user, '/setup/routine/routine-go-out');
     fireEvent.change(await screen.findByLabelText('What time?'), { target: { value: '10:00' } });
     await user.click(await screen.findByRole('button', { name: 'Choose days' }));
     await user.click(screen.getByRole('button', { name: 'Tuesday' }));
@@ -871,7 +854,7 @@ describe('background music', () => {
 
   async function unlock() {
     const ctx = await renderApp();
-    await ctx.user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(ctx.user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
     return ctx;
   }
@@ -881,7 +864,7 @@ describe('background music', () => {
     try {
       const { user } = await renderApp();
       expect(play).not.toHaveBeenCalled();
-      await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+      await enterPin(user, FAMILY_PIN);
       const enjoy = await screen.findByRole('button', { name: /^Enjoy.*music is playing/ });
       expect(play.mock.instances.some((el) => (el as unknown as HTMLMediaElement).src.startsWith('blob:'))).toBe(true);
       await user.click(enjoy);
@@ -920,7 +903,7 @@ describe('background music', () => {
     play.mockRestore();
 
     goToHash('/lock');
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(user, FAMILY_PIN);
     expect(await screen.findByRole('button', { name: /music is playing/ })).toBeInTheDocument();
   });
 
@@ -930,7 +913,7 @@ describe('background music', () => {
     goToHash('/music');
     await user.click(await screen.findByRole('button', { name: 'Stop the music' }));
     await lockNow(user);
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
     expect(screen.queryByRole('button', { name: /music is playing/ })).not.toBeInTheDocument();
 
@@ -939,6 +922,7 @@ describe('background music', () => {
     await user.click(await screen.findByRole('button', { name: 'Play' }));
     await screen.findByRole('button', { name: /music is playing/ });
     await openHelper(user);
+    await openGate(user);
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: /^Words and sound/ }));
     const toggle = screen.getByRole('switch', { name: 'Start music by itself' });
@@ -949,7 +933,7 @@ describe('background music', () => {
     await screen.findByRole('heading', { name: TODAY });
     expect(screen.queryByRole('button', { name: /music is playing/ })).not.toBeInTheDocument();
     await lockNow(user);
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
     expect(screen.queryByRole('button', { name: /music is playing/ })).not.toBeInTheDocument();
   });
@@ -1011,6 +995,12 @@ describe('setup and consent', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /^You/ }));
     expect(within(dialog).getByRole('button', { name: 'Hear my message' })).toBeInTheDocument();
+    // Calls look real, and ring nobody.
+    await user.click(within(dialog).getByRole('button', { name: 'Back to help' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Family/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Call Maya' }));
+    expect(within(dialog).getByText('This is a preview, so nobody was called.')).toBeInTheDocument();
+    expect(dialog.querySelector('a[href^="tel:"]')).toBeNull();
     // The preview looks exactly like the locked screen: nothing leads into the app.
     expect(within(dialog).queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
@@ -1052,7 +1042,8 @@ describe('setup and consent', () => {
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: 'New phone, or start again' }));
     await user.click(screen.getByRole('button', { name: 'Erase everything…' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Erase everything' }));
+    await enterPin(user, HELPER_PIN);
+    await user.click(await screen.findByRole('button', { name: 'Erase everything' }));
     expect(await screen.findByRole('heading', { name: 'RememberMe' })).toBeInTheDocument();
     expect(await backend.getAll('contacts')).toEqual([]);
     goToHash('/today');
@@ -1069,7 +1060,7 @@ describe('locking again', () => {
   it('locks after 5 minutes in the background, but not after 1', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { user } = await renderApp();
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+    await enterPin(user, FAMILY_PIN);
     await screen.findByRole('heading', { name: TODAY });
 
     setVisibility('hidden');
@@ -1093,7 +1084,6 @@ describe('first run', () => {
     expect(screen.getByRole('heading', { name: 'No songs yet' })).toBeInTheDocument();
     goToHash('/today');
     await lockNow(user);
-    expect(screen.queryByRole('button', { name: 'Sample family · PIN 2580' })).not.toBeInTheDocument();
     await enterPin(user, '2580');
     expect(screen.getByRole('status')).toHaveTextContent('Those numbers were not right');
     await enterPin(user, '1357');
@@ -1118,7 +1108,7 @@ describe('first run', () => {
       Reflect.deleteProperty(document, 'visibilityState');
     }
     cleanup();
-    render(<App backend={backend} loader={loader} />);
+    render(<App backend={backend} />);
     expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
   });
 
@@ -1131,7 +1121,7 @@ describe('first run', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
     cleanup();
-    render(<App backend={backend} loader={loader} />);
+    render(<App backend={backend} />);
     expect(await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' })).toBeInTheDocument();
     expect(screen.getByText('Step 3 of 6')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
@@ -1172,9 +1162,8 @@ describe('first run', () => {
     goToHash(`/family/${maya.id}?from=today&more=1`);
     expect(screen.getByText('Phone: 07700 900123')).toBeInTheDocument();
 
-    // Calling is real: the button hands the number to the phone's dialer, never a demo screen.
-    goToHash(`/call/${maya.id}`);
-    expect(screen.queryByText(/no real call/)).not.toBeInTheDocument();
+    // The button hands the number to the phone's dialer.
+    goToHash(`/family/${maya.id}?from=today`);
     const call = screen.getByRole('link', { name: 'Call Maya' });
     expect(call).toHaveAttribute('href', 'tel:07700900123');
     // On a tablet or computer nothing may happen, so the number to dial is shown.
@@ -1182,13 +1171,6 @@ describe('first run', () => {
     call.addEventListener('click', (e) => e.preventDefault());
     await user.click(call);
     expect(screen.getByText(/If no call started, dial 07700 900123 from a phone/)).toBeInTheDocument();
-  });
-
-  it('opens the sample family from Welcome', async () => {
-    const { user } = await renderFresh();
-    await user.click(screen.getByRole('button', { name: 'Look around first' }));
-    await user.click(await screen.findByRole('button', { name: 'Sample family · PIN 2580' }));
-    expect(await screen.findByRole('heading', { name: TODAY })).toBeInTheDocument();
   });
 });
 
@@ -1281,12 +1263,58 @@ describe('helper gate', () => {
     expect(await screen.findByRole('heading', { name: 'RememberMe' })).toBeInTheDocument();
     expect((await backend.getKV<{ preferredName: string }>('profile'))?.preferredName).toBe('');
   });
+});
 
-  it('the sample family skips the gate', async () => {
-    const { user } = await renderApp();
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
+describe('Show me around', () => {
+  const step = () => screen.getByRole('dialog').getAttribute('aria-label');
+  const page = () => document.querySelector('.page h1')?.textContent;
+
+  it('goes round the helper’s pages one thing at a time, and ends where it began', async () => {
+    const { user } = await unlockToSetup();
+    await user.click(screen.getByRole('button', { name: 'Show me around' }));
+    const seen = [];
+    for (;;) {
+      seen.push([step(), page()]);
+      expect(screen.getByRole('button', { name: /^(Next|Done)$/ })).toHaveFocus();
+      if (screen.queryByRole('button', { name: 'Done' })) break;
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    const [phone, pages, settings] = ['Peggy’s phone', 'Peggy’s pages', 'Settings'];
+    expect(seen).toEqual([phone, phone, pages, settings, settings, phone].map((title, i) => [`Show me around, ${i + 1} of 6`, title]));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('#/setup');
+  });
+
+  it('can be left at any point, and says nothing about numbers where there are none', async () => {
+    const { user } = await renderFresh();
+    await quickSetup(user, { pin: null });
     await openHelper(user);
-    expect(screen.getByRole('heading', { name: 'Peggy’s phone' })).toBeInTheDocument();
+    await openGate(user);
+    await user.click(screen.getByRole('button', { name: 'Show me around' }));
+    expect(step()).toBe('Show me around, 1 of 5');
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show me around' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show me around' })).toBeInTheDocument();
+  });
+
+  it('never shows over the helper PIN', async () => {
+    const { user } = await renderApp();
+    await enterPin(user, FAMILY_PIN);
+    goToHash('/setup?tour=1');
+    expect(screen.getByRole('heading', { name: 'Helper PIN' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is offered when setting up is done', async () => {
+    const { user } = await renderFresh();
+    await quickSetup(user, { offer: true });
+    await user.click(screen.getByRole('button', { name: 'New to this? Show me around' }));
+    expect(step()).toBe('Show me around, 1 of 6');
   });
 });
 
@@ -1393,43 +1421,12 @@ describe('backup and restore', () => {
       click.mockRestore();
     }
   });
-
-  it('the sample family offers no backup', async () => {
-    await unlockToSetup();
-    expect(screen.queryByRole('button', { name: 'Save a backup' })).not.toBeInTheDocument();
-    for (const path of ['/setup/backup', '/setup/again']) {
-      goToHash(path);
-      await screen.findByRole('button', { name: 'Back to Settings' });
-      expect(screen.queryByRole('button', { name: 'Save a backup' })).not.toBeInTheDocument();
-    }
-  });
 });
 
 describe('real-use presentation', () => {
-  it('shows no presenter notes or demo phone frame', async () => {
+  it('shows no presenter notes', async () => {
     await renderFresh();
     expect(screen.queryByText('Working prototype')).not.toBeInTheDocument();
-    expect(screen.queryByText('Demo phone')).not.toBeInTheDocument();
-  });
-
-  it('marks the sample family on unlocked screens; Set up for real clears it', async () => {
-    const { user, backend } = await renderApp();
-    expect(screen.queryByText('Made-up sample family')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Sample family · PIN 2580' }));
-    await screen.findByRole('heading', { name: TODAY });
-    expect(screen.getByText('Made-up sample family')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Set up for real' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove the sample family' }));
-    expect(await screen.findByRole('heading', { name: 'First, choose your helper PIN' })).toBeInTheDocument();
-    expect(await backend.getAll('contacts')).toEqual([]);
-  });
-
-  it('Settings no longer offers demo calls or the demo profile', async () => {
-    await unlockToSetup();
-    goToHash('/setup/reminders');
-    expect(await screen.findByRole('heading', { name: 'Reminders and calls' })).toBeInTheDocument();
-    expect(screen.queryByText(/Demo call \(recommended/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Restore the demo profile/ })).not.toBeInTheDocument();
   });
 
   it('What shows without the numbers says when there are none', async () => {
@@ -1452,10 +1449,10 @@ describe('review fixes', () => {
         return super.putMedia(record);
       }
     }
-    // A backup that holds photos and recordings, made from the sample family.
+    // A backup that holds photos and recordings, made from a set-up phone.
     const source = new MemoryBackend();
-    const sample = await seedSample(source, loader);
-    const file = await encodeBackup(await collectBackup(source, sample), 'riverton-2026');
+    const family = await seedFamily(source);
+    const file = await encodeBackup(await collectBackup(source, family), 'riverton-2026');
 
     const backend = new FlakyMedia();
     const { user } = await renderFresh(backend);
@@ -1567,7 +1564,7 @@ describe('recording', () => {
     const { media } = await collectBackup(backend, snapshot);
     for (const s of await storiesOf(backend, 'memory-beach')) expect(media.map((m) => m.id)).toContain(s.audio.id);
 
-    goToHash('/setup/memories/memory-beach');
+    await openSetup(user, '/setup/memories/memory-beach');
     await user.click((await screen.findAllByRole('button', { name: /^Remove story from/ }))[0]);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved');
@@ -1638,13 +1635,6 @@ describe('lock-screen help (Android)', () => {
     await waitFor(() => expect(lockHelp.setLockHelp).toHaveBeenLastCalledWith(true));
   });
 
-  it('stays off for the sample family', async () => {
-    lockHelp.available = true;
-    await renderApp();
-    await waitFor(() => expect(lockHelp.setLockHelp).toHaveBeenCalledWith(false));
-    expect(lockHelp.setLockHelp).not.toHaveBeenCalledWith(true);
-  });
-
   it('can be switched off, and turns itself back off if notifications are refused', async () => {
     lockHelp.available = true;
     lockHelp.grant = false;
@@ -1673,7 +1663,7 @@ describe('lock-screen help (Android)', () => {
     await quickSetup(user, { pin: null });
     cleanup();
     lockHelp.overLock = true;
-    render(<App backend={backend} loader={loader} />);
+    render(<App backend={backend} />);
     expect(await screen.findByRole('heading', { name: /^Need a hand/ })).toBeInTheDocument();
     for (const path of ['/today', '/lock', '/setup', '/family']) {
       goToHash(path);
@@ -1839,15 +1829,13 @@ describe('"I need…" board', () => {
 
   it('offers a call for pain, worry and help, but not for every need', async () => {
     const { user } = await renderApp();
-    // Locked: the sample family lets Maya be called before unlock.
+    // Locked: Maya may be called before unlock.
     goToHash('/needs?from=help');
     await user.click(screen.getByRole('button', { name: "I'm cold" }));
-    expect(screen.queryByRole('button', { name: /^Call/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Call/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'In pain' }));
-    await user.click(screen.getByRole('button', { name: 'Call Maya' }));
-    expect(screen.getByText('Calling…')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Maya' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Call Maya' })).toHaveAttribute('href', 'tel:07700900123');
   });
 
   it('while locked, offers no call unless a helper has allowed one', async () => {
@@ -1857,12 +1845,12 @@ describe('"I need…" board', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: /^Nothing personal/ })).toBeChecked());
     goToHash('/needs?from=today');
     await user.click(screen.getByRole('button', { name: 'Please help me' }));
-    expect(screen.getByRole('button', { name: 'Call Maya' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Call Maya' })).toBeInTheDocument();
     goToHash('/today');
     await lockNow(user);
     goToHash('/needs?from=help');
     await user.click(screen.getByRole('button', { name: 'Please help me' }));
-    expect(screen.queryByRole('button', { name: /^Call/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Call/ })).not.toBeInTheDocument();
   });
 
   it('offers their own buttons and says them aloud, but only after unlock', async () => {
@@ -1941,7 +1929,7 @@ describe('"Help me tell someone" card', () => {
     expect(screen.getByText('My name is Ada.')).toBeInTheDocument();
   });
 
-  it('asks a stranger to call the trusted person (sample family)', async () => {
+  it('asks a stranger to call the trusted person', async () => {
     const { user } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'I need help' }));
     await user.click(screen.getByRole('button', { name: 'Show someone a message' }));

@@ -19,12 +19,13 @@ import { sortContacts } from '../companion/FamilyViews';
 import { useOneTapCalls } from './CallPermission';
 import { Choices, EditPage, HelperPage, Lead, Row, SavedLine, useDraft, useWho, type Shade } from './common';
 import { SaveBackupDialog } from './SaveBackupDialog';
+import { TOUR } from './Tour';
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
-/** Real profiles only: everything is on this phone and nowhere else. */
+/** Everything is on this phone and nowhere else. */
 export function backupDue({ setup }: Pick<AppData, 'setup'>, now: number): boolean {
-  return setup.mode === 'real' && (setup.lastBackupAt === null || now - setup.lastBackupAt > MONTH);
+  return setup.lastBackupAt === null || now - setup.lastBackupAt > MONTH;
 }
 
 /** "Next: walk with Sam, 10:30". */
@@ -46,12 +47,11 @@ export function SetupOverview() {
   const now = useNow();
   const calls = useOneTapCalls();
   const [saving, setSaving] = useState(false);
-  const real = data.setup.mode === 'real';
   const last = data.setup.lastBackupAt;
-  const idea = ideasFor(data, now, real && remindersAvailable())[0];
+  const idea = ideasFor(data, now, remindersAvailable())[0];
 
   const todo =
-    real && calls.allowed === false && data.contacts.some((c) => c.phone.trim())
+    calls.allowed === false && data.contacts.some((c) => c.phone.trim())
       ? {
           title: 'Allow calls',
           sub: calls.refused
@@ -82,7 +82,6 @@ export function SetupOverview() {
     <HelperPage
       className="is-overview"
       back={{ words: `Back to ${who.name}`, path: '/today' }}
-      corner={data.setup.mode === 'sample' ? <span className="sample-pill">Sample</span> : null}
       tab="overview"
       title={`${who.Name}’s phone`}
       top={
@@ -115,6 +114,9 @@ export function SetupOverview() {
           </button>
         ))}
       </div>
+      <button type="button" className="h-link is-grey is-last" onClick={() => navigate(TOUR)}>
+        Show me around
+      </button>
       {saving ? <SaveBackupDialog onClose={() => setSaving(false)} onSaved={() => setSaving(false)} /> : null}
     </HelperPage>
   );

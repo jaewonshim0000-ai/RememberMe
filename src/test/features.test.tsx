@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { MemoryBackend } from '../lib/db';
-import { seedSample, type DemoMediaLoader } from '../lib/repo';
-import { DEMO_MEDIA, demoAppData, SAMPLE_PIN } from '../lib/seed';
 import { chatStarters } from '../lib/talk';
 import type { Wellbeing } from '../lib/types';
+import { FAMILY_PIN, familyData, HELPER_PIN, seedFamily } from './family';
 
 vi.mock('../lib/lockHelp', () => ({
   lockHelpAvailable: () => false,
@@ -15,20 +14,11 @@ vi.mock('../lib/lockHelp', () => ({
   requestUnlock: () => Promise.resolve(),
 }));
 
-const loader: DemoMediaLoader = async (backend) => {
-  const ids = new Set<string>();
-  for (const [id, { mime }] of Object.entries(DEMO_MEDIA)) {
-    await backend.putMedia({ id, blob: new Blob(['x'], { type: mime }), mime, createdAt: 0 });
-    ids.add(id);
-  }
-  return ids;
-};
-
-async function renderSample() {
+async function renderApp() {
   const user = userEvent.setup();
   const backend = new MemoryBackend();
-  await seedSample(backend, loader);
-  render(<App backend={backend} loader={loader} />);
+  await seedFamily(backend);
+  render(<App backend={backend} />);
   await screen.findByRole('heading', { name: 'Hello, Peggy' });
   return { user, backend };
 }
@@ -37,8 +27,16 @@ async function renderSample() {
 const TODAY = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^It's time to rest/;
 
 async function unlock(user: ReturnType<typeof userEvent.setup>) {
-  for (const d of SAMPLE_PIN) await user.click(screen.getByRole('button', { name: d }));
+  for (const d of FAMILY_PIN) await user.click(screen.getByRole('button', { name: d }));
   await screen.findByRole('heading', { name: TODAY });
+}
+
+/** Straight to a helper page, with the helper PIN. */
+async function openSetup(user: ReturnType<typeof userEvent.setup>, path: string) {
+  goToHash(path);
+  for (const d of HELPER_PIN) await user.click(screen.getByRole('button', { name: d }));
+  await user.click(screen.getByRole('button', { name: 'Open' }));
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Helper PIN' })).not.toBeInTheDocument());
 }
 
 function goToHash(path: string) {
@@ -57,7 +55,7 @@ afterEach(() => {
 
 describe('What helps', () => {
   it('"I feel better now" on Enjoy credits the tool used just before', async () => {
-    const { user, backend } = await renderSample();
+    const { user, backend } = await renderApp();
     await unlock(user);
     const before = (await wellbeing(backend)).wins.length;
     goToHash('/enjoy');
@@ -73,7 +71,7 @@ describe('What helps', () => {
   });
 
   it('counts what was used before unlock too', async () => {
-    const { user, backend } = await renderSample();
+    const { user, backend } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'I need help' }));
     await user.click(await screen.findByRole('button', { name: /^Home/ }));
     goToHash('/lock');
@@ -86,7 +84,7 @@ describe('What helps', () => {
   it('says what day it is and what comes next, once they feel better', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 14, 10, 20) });
     try {
-      const { user } = await renderSample();
+      const { user } = await renderApp();
       await unlock(user);
       goToHash('/better');
       expect(await screen.findByText("It's Saturday morning. Next, at 10:30: Walk to the park with Sam.")).toBeInTheDocument();
@@ -96,9 +94,9 @@ describe('What helps', () => {
   });
 
   it('shows the Helper what helped most, the weekly trend and mood notes', async () => {
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
-    goToHash('/setup/insights');
+    await openSetup(user, '/setup/insights');
     await screen.findByRole('heading', { name: 'Music helps Peggy most' });
     const bars = screen.getByRole('list', { name: 'Times each one had just been used, last 30 days' });
     expect(within(bars).getAllByRole('listitem')).toHaveLength(4);
@@ -114,7 +112,7 @@ describe('What helps', () => {
 
 describe('What helped before', () => {
   it('is offered when they ask for help, but never on the locked screen', async () => {
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await user.click(screen.getByRole('button', { name: 'I need help' }));
     await screen.findByRole('heading', { name: 'Need a hand, Peggy?' });
     expect(screen.queryByText(/helped before/)).not.toBeInTheDocument();
@@ -128,7 +126,7 @@ describe('What helped before', () => {
 
 describe('Photo match', () => {
   it('plays to the end with no way to lose, and remembers a new size', async () => {
-    const { user, backend } = await renderSample();
+    const { user, backend } = await renderApp();
     await unlock(user);
     // Deal in order (no shuffle), so cards 1 and 2 are a pair, then 3 and 4, then 5 and 6.
     vi.spyOn(Math, 'random').mockReturnValue(0.999999);
@@ -164,7 +162,7 @@ describe('Photo match', () => {
 
 describe('Sit and watch', () => {
   it('moves through their photos by itself, and stays when asked', async () => {
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/memories/memory-beach?more=1');
     await user.click(await screen.findByRole('button', { name: 'Sit and watch them' }));
@@ -187,7 +185,7 @@ describe('Sit and watch', () => {
 
 describe('Things to do', () => {
   it('shows the ending of a saying when asked, and hides it again for the next one', async () => {
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/sayings');
     await user.click(await screen.findByRole('button', { name: 'Show me the rest' }));
@@ -200,7 +198,7 @@ describe('Things to do', () => {
   });
 
   it('credits breathing when it helps', async () => {
-    const { user, backend } = await renderSample();
+    const { user, backend } = await renderApp();
     await unlock(user);
     goToHash('/play');
     await user.click(await screen.findByRole('button', { name: /^Breathe with me/ }));
@@ -235,7 +233,7 @@ describe('Have a chat', () => {
       new Response(JSON.stringify({ reply: 'Hello, Peggy.', callSuggested: false })),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
 
@@ -275,7 +273,7 @@ describe('Have a chat', () => {
     vi.stubGlobal('webkitSpeechRecognition', Recognition);
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
     await user.click(await screen.findByRole('button', { name: 'Tap to talk' }));
@@ -296,7 +294,7 @@ describe('Have a chat', () => {
       return new Response('{}', { status: 404 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const { user, backend } = await renderSample();
+    const { user, backend } = await renderApp();
     await unlock(user);
     goToHash('/enjoy');
     await user.click(await screen.findByRole('button', { name: 'Chat' }));
@@ -305,7 +303,7 @@ describe('Have a chat', () => {
     await user.type(await screen.findByLabelText("Type what you'd like to say"), 'I fell over');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('I am sorry you fell. Shall we call Maya?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toBeInTheDocument();
 
     const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body.messages).toEqual([{ role: 'user', text: 'I fell over' }]);
@@ -323,7 +321,7 @@ describe('Have a chat', () => {
   it('offers things to say first, which Claude hears as their own words', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ reply: 'Choir is at two.', callSuggested: false })));
     vi.stubGlobal('fetch', fetchMock);
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
     await user.click(await screen.findByRole('button', { name: "What's happening today?" }));
@@ -333,7 +331,7 @@ describe('Have a chat', () => {
   });
 
   it('never names a memory when details are not shared with Claude', () => {
-    const data = demoAppData();
+    const data = familyData();
     const now = new Date(2026, 10, 18);
     const titles = data.memories.map((m) => m.title);
     const named = (d: typeof data) => chatStarters(d, now).some((s) => titles.some((t) => s.includes(t)));
@@ -343,13 +341,13 @@ describe('Have a chat', () => {
 
   it('says plainly when the server can’t be reached, and offers a call', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
     await user.type(await screen.findByLabelText("Type what you'd like to say"), 'Hello');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText(/I can't reach the chat right now/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -360,7 +358,7 @@ describe('Have a chat', () => {
       new Response('{}', { status: 429 }),
     ];
     vi.stubGlobal('fetch', vi.fn(async () => replies.shift() ?? new Response('{}', { status: 500 })));
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
     const say = async (text: string) => {
@@ -371,29 +369,29 @@ describe('Have a chat', () => {
     await screen.findByText('Shall we call Maya?');
     await say('Yes');
     await screen.findByText('I am here.');
-    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toBeInTheDocument();
     await say('Hello?');
     await screen.findByText(/The chat is busy/);
-    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toBeInTheDocument();
   });
 
   it('offers a call when any message fails, since it might have been a call for help', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 502 })));
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/chat');
     await user.type(await screen.findByLabelText("Type what you'd like to say"), 'I fell over');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await screen.findByText(/Something went wrong/);
-    expect(screen.getByRole('button', { name: /Call Maya/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Call Maya/ })).toBeInTheDocument();
   });
 
   it('is hidden from Enjoy once the Helper turns it off', async () => {
-    const { user } = await renderSample();
+    const { user } = await renderApp();
     await unlock(user);
     goToHash('/enjoy');
     expect(await screen.findByRole('button', { name: 'Chat' })).toBeInTheDocument();
-    goToHash('/setup/chat');
+    await openSetup(user, '/setup/chat');
     const toggle = await screen.findByRole('switch', { name: 'Let Peggy chat' });
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));

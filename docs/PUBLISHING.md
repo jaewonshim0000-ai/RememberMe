@@ -62,7 +62,7 @@ The build appears in App Store Connect → TestFlight after a few minutes. Add y
 
 **Notes for the reviewer**
 
-> No account is needed. Choose "Look around first" to open a made-up sample family. The PIN is 2580, or tap "Sample family · PIN 2580" above the keypad. Helper setup (Today → You → For my helper) needs no PIN in the sample. Everything is stored on the phone. RememberMe makes no medical claims and doesn't diagnose or treat anything.
+> No account is needed. Tap "Set up for someone" and choose any 6-number helper PIN, a name, and any 4 numbers to open the app. Every other step can be skipped. At the end, "Show me around" gives a short tour of the helper's pages. To return to them later, go to Today → You → For my helper and type the helper PIN. Everything is stored on the phone. RememberMe makes no medical claims and doesn't diagnose or treat anything.
 
 ### What the iPhone app doesn't have
 
@@ -152,7 +152,7 @@ Avoid words like "treats", "improves memory" or "clinically proven". The App Sto
 > • "Where is my…?" to find everyday things
 >
 > FOR HELPERS
-> • Set up in six short steps, or look around with a made-up family first
+> • Set up in six short steps, with a look round if you're new to it
 > • See what helps them feel better, and when
 > • Encrypted backups in one file
 >
@@ -161,7 +161,7 @@ Avoid words like "treats", "improves memory" or "clinically proven". The App Sto
 >
 > RememberMe makes no medical claims. It doesn't diagnose or treat anything.
 
-The pictures in `store/` show the made-up sample family, so they're safe to use.
+The people in the `store/` pictures are made up, so they're safe to use.
 
 ## Have a chat isn't in the store version
 

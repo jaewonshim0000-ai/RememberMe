@@ -27,7 +27,7 @@ beforeEach(() => {
 
 describe('calling', () => {
   it('calls through the phone in the Android app, and by link in a browser', () => {
-    render(<CallButton call={{ mode: 'phone', phone: '+44 7700 900123' }} name="Maya" onDemo={() => undefined} />);
+    render(<CallButton call={{ phone: '+44 7700 900123' }} name="Maya" />);
     const link = screen.getByRole('link', { name: 'Call Maya' });
     // fireEvent returns false when the link's own action was stopped.
     expect(fireEvent.click(link)).toBe(false);

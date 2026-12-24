@@ -2,7 +2,6 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { MusicProvider } from './app/music';
 import { NavProvider, useNav } from './app/nav';
 import { RestoreDialog } from './components/RestoreDialog';
-import { SampleBanner } from './components/SampleBanner';
 import { Page, Title } from './components/Page';
 import { supportTiles, Tiles } from './components/Tiles';
 import { Button } from './components/ui';
@@ -13,12 +12,11 @@ import { reminderRules, remindersAvailable, setReminders, type ReminderRule } fr
 import { isLockedSafe } from './lib/router';
 import { StoreProvider, useStore } from './lib/store';
 import type { Backend } from './lib/db';
-import type { DemoMediaLoader } from './lib/repo';
 import { LockScreen } from './screens/LockScreen';
 import { HelpActions, LockedExperience, type LockedScreenId } from './screens/locked/LockedViews';
 import { Today } from './screens/companion/Today';
 import { HomeFull, WhereIsMy } from './screens/companion/HomeViews';
-import { CallAction, ContactDetail, DemoCall, FamilyFull, sortContacts } from './screens/companion/FamilyViews';
+import { CallAction, ContactDetail, FamilyFull, sortContacts } from './screens/companion/FamilyViews';
 import { YouFull } from './screens/companion/YouView';
 import { MyDay, RoutinePlayer } from './screens/companion/RoutineViews';
 import { MemoriesView } from './screens/companion/MemoriesView';
@@ -42,6 +40,7 @@ import { useTodayNote } from './components/TodayNote';
 import { NeedsBoard } from './screens/NeedsBoard';
 import { HelpCard } from './screens/HelpCard';
 import { SetupCard } from './screens/setup/SetupCard';
+import { Tour } from './screens/setup/Tour';
 import { SetupInsights } from './screens/setup/SetupInsights';
 import { SetupChat } from './screens/setup/SetupChat';
 import { GameView } from './screens/companion/GameView';
@@ -50,9 +49,9 @@ import { Better, BreatheView, Enjoy, PlayView, SayingsView } from './screens/com
 import { noteUse } from './lib/activity';
 import { helpedBefore, toolForRoute, TOOL_LABELS } from './lib/wellbeing';
 
-export function App({ backend, loader }: { backend?: Backend; loader?: DemoMediaLoader }) {
+export function App({ backend }: { backend?: Backend }) {
   return (
-    <StoreProvider backend={backend} loader={loader}>
+    <StoreProvider backend={backend}>
       <NavProvider>
         <MusicProvider>
           <Shell />
@@ -106,7 +105,7 @@ function useToolLog() {
 
 function Shell() {
   const { ready, data } = useStore();
-  const { route, session } = useNav();
+  const { route } = useNav();
   useLockHelpSync();
   useReminderSync();
   useToolLog();
@@ -117,7 +116,8 @@ function Shell() {
 
   // Move focus to the new screen's heading so screen-reader and keyboard users start at the top.
   useEffect(() => {
-    if (!ready) return;
+    // The tour's bubble takes it instead.
+    if (!ready || route.tour) return;
     const id = window.requestAnimationFrame(() => {
       // Don't pull focus away from someone who has already started typing.
       if (document.activeElement?.closest('.device-screen input, .device-screen textarea, .device-screen select')) return;
@@ -126,14 +126,12 @@ function Shell() {
       document.querySelector('.device-screen .screen-scroll')?.scrollTo?.({ top: 0 });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [route.path, ready, data.setup.wizardStep]);
+  }, [route.path, route.tour, ready, data.setup.wizardStep]);
 
   return (
     <div className="stage">
       <div className="device">
         <div className="device-screen">
-          {/* Helper setup marks the sample family in its own header instead. */}
-          {ready && data.setup.mode === 'sample' && session.unlocked && route.name !== 'setup' ? <SampleBanner /> : null}
           <div className="device-content">{ready ? <Screens /> : <Loading />}</div>
           <div id="modal-root" />
         </div>
@@ -222,8 +220,6 @@ function Screens() {
       return session.unlocked ? <HelpUnlocked /> : <LockedLive screen="help" />;
     case 'locked-tile':
       return <LockedLive screen={route.tile ?? 'help'} />;
-    case 'locked-call':
-      return <LockedLive screen="call" />;
     case 'enjoy':
       return <Enjoy />;
     case 'better':
@@ -236,9 +232,6 @@ function Screens() {
       return <FamilyFull />;
     case 'contact':
       return <ContactDetail />;
-    case 'call':
-      // Only the sample family uses demo calls; real profiles go to the person's page.
-      return data.prefs.callMode === 'demo' ? <DemoCall /> : <ContactDetail />;
     case 'you':
       return <YouFull />;
     case 'story':
@@ -269,7 +262,12 @@ function Screens() {
     case 'chat':
       return CHAT_IN_BUILD ? <ChatView /> : <Enjoy />;
     case 'setup':
-      return <SetupScreens key={route.path.split('?')[0]} />;
+      return (
+        <>
+          <SetupScreens key={route.path.split('?')[0]} />
+          {route.tour ? <Tour /> : null}
+        </>
+      );
     default:
       return <Today />;
   }
@@ -299,7 +297,6 @@ function GateWithRestore() {
 
 function SetupScreens() {
   const { route, isHelperOpen } = useNav();
-  const { data } = useStore();
   // Recheck the 10-minute helper window on every tap or key, so it also closes
   // while the helper stays on one page. The tap that finds it closed lands on the gate.
   const [, recheck] = useReducer((n: number) => n + 1, 0);
@@ -311,8 +308,7 @@ function SetupScreens() {
       document.removeEventListener('keydown', recheck, true);
     };
   }, []);
-  // The sample family has no helper PIN, so it skips the gate.
-  if (data.setup.mode === 'real' && !isHelperOpen()) return <GateWithRestore />;
+  if (!isHelperOpen()) return <GateWithRestore />;
   const id = route.id;
   switch (route.section) {
     case 'note':

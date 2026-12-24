@@ -74,7 +74,7 @@ export function SetupSettings() {
         <Row
           lead={<Lead icon={Archive} shade="orange" />}
           name="Backup and your PIN"
-          sub={`${due ? 'Due. ' : ''}${last ? `Last one ${formatMonthDay(new Date(last))}` : setup.mode === 'sample' ? 'Not for the sample family' : 'None yet'}`}
+          sub={`${due ? 'Due. ' : ''}${last ? `Last one ${formatMonthDay(new Date(last))}` : 'None yet'}`}
           warn={due}
           path="/setup/backup"
         />
@@ -118,7 +118,6 @@ export function SetupOpening() {
   const who = useWho();
   const [asking, setAsking] = useState<null | 'numbers' | 'off'>(null);
   const [done, setDone] = useState<string | null>(null);
-  const sample = data.setup.mode === 'sample';
   const { lockEnabled, lockHelp } = data.security;
   const [tried, setTried] = useState(false);
 
@@ -129,8 +128,8 @@ export function SetupOpening() {
         label={`How ${who.name} opens the app`}
         chosen={lockEnabled ? 'numbers' : 'straight'}
         options={[
-          { id: 'numbers', label: `With ${who.their} ${PIN_LENGTH} numbers`, sub: 'Locks again after 5 minutes away', disabled: sample },
-          { id: 'straight', label: 'Straight to Today', sub: 'No numbers to remember', disabled: sample },
+          { id: 'numbers', label: `With ${who.their} ${PIN_LENGTH} numbers`, sub: 'Locks again after 5 minutes away' },
+          { id: 'straight', label: 'Straight to Today', sub: 'No numbers to remember' },
         ]}
         onChoose={(id) => {
           setDone(null);
@@ -138,13 +137,9 @@ export function SetupOpening() {
           if (id === 'straight' && lockEnabled) setAsking('off');
         }}
       />
-      {sample ? (
-        <Notice>This is the made-up sample family. Once you set up for real, you choose the numbers here.</Notice>
-      ) : lockEnabled ? (
-        <Button onClick={() => setAsking('numbers')}>Change {who.their} numbers</Button>
-      ) : null}
+      {lockEnabled ? <Button onClick={() => setAsking('numbers')}>Change {who.their} numbers</Button> : null}
 
-      {!sample && lockHelpAvailable() ? (
+      {lockHelpAvailable() ? (
         <Card className="is-plain">
           <h2 className="is-small">If the phone won’t unlock</h2>
           <Switch
@@ -214,7 +209,7 @@ export function SetupIphone() {
             ? `With the passcode off, RememberMe’s ${PIN_LENGTH} numbers are the only ones left, and ${AUTO_HELP_AFTER} wrong tries open help.`
             : 'With the passcode off, there are no numbers left to remember.'}
         </p>
-        <ol className="h-steps">
+        <ol className="h-how">
           <li>
             Finish setting up RememberMe, and allow the <b>microphone</b> and <b>reminders</b>. It can’t ask for them later.
           </li>
@@ -241,7 +236,7 @@ export function SetupIphone() {
       <Card>
         <h2>2. Keep the passcode</h2>
         <p className="h-sub">Apple’s Medical ID shows anyone who finds {who.them} who to ring, without the passcode.</p>
-        <ol className="h-steps">
+        <ol className="h-how">
           <li>
             Open the <b>Health</b> app, tap the picture at the top, then <b>Medical ID</b>.
           </li>
@@ -308,20 +303,13 @@ export function SetupReminders() {
   const { data } = useStore();
   const { problem, run } = useSaver();
   const calls = useOneTapCalls();
-  const sample = data.setup.mode === 'sample';
   const here = remindersAvailable();
   return (
     <HelperPage title="Reminders and calls" back={SETTINGS} tab="settings" problem={problem}>
-      {sample ? (
-        <Notice>This is the made-up sample family, so nothing rings. Once you set up for real, reminders and one-tap calls are here.</Notice>
-      ) : (
-        <>
-          {here ? <ReminderSetting run={run} /> : <Notice>Reminders and one-tap calls need the RememberMe app on a phone. This is the browser version.</Notice>}
-          {calls.allowed === null ? null : <OneTapCallSwitch whom={helpCardContact(data)?.name.trim() || null} />}
-          {isIos() ? <p className="h-note">An iPhone always asks “Call?” once before it rings anyone.</p> : null}
-          {here ? <SavesItself /> : null}
-        </>
-      )}
+      {here ? <ReminderSetting run={run} /> : <Notice>Reminders and one-tap calls need the RememberMe app on a phone. This is the browser version.</Notice>}
+      {calls.allowed === null ? null : <OneTapCallSwitch whom={helpCardContact(data)?.name.trim() || null} />}
+      {isIos() ? <p className="h-note">An iPhone always asks “Call?” once before it rings anyone.</p> : null}
+      {here ? <SavesItself /> : null}
     </HelperPage>
   );
 }
@@ -336,30 +324,23 @@ export function SetupBackup() {
     void isStoragePersisted().then(setKept);
   }, []);
   const last = data.setup.lastBackupAt;
-  const sample = data.setup.mode === 'sample';
 
   return (
     <HelperPage className="is-settings" title="Backup and your PIN" back={SETTINGS} tab="settings">
       <Done>{done}</Done>
       {!persistent ? <Notice tone="warn">This browser isn’t letting RememberMe save. Changes last until the page is closed.</Notice> : null}
-      {sample ? (
-        <Notice>This is the made-up sample family, so there’s nothing to back up. Once you set up for real, backups and your helper PIN are here.</Notice>
-      ) : (
-        <>
-          <Card>
-            <p className="h-sub">Last backup</p>
-            <h2 className="h-date">{last ? formatMonthDay(new Date(last)) : 'None yet'}</h2>
-            <p className="h-sub">
-              Everything lives on this phone. A backup keeps it safe if the phone is lost.
-              {persistent && !kept ? ' This browser may also clear it if the phone runs low on space.' : null}
-            </p>
-            <Big icon={Download} onClick={() => setDialog('save')}>
-              Save a backup
-            </Big>
-          </Card>
-          <Row lead={<Lead icon={KeyRound} />} name="Your helper PIN" sub={`Change your ${HELPER_PIN_LENGTH} numbers`} onClick={() => setDialog('pin')} />
-        </>
-      )}
+      <Card>
+        <p className="h-sub">Last backup</p>
+        <h2 className="h-date">{last ? formatMonthDay(new Date(last)) : 'None yet'}</h2>
+        <p className="h-sub">
+          Everything lives on this phone. A backup keeps it safe if the phone is lost.
+          {persistent && !kept ? ' This browser may also clear it if the phone runs low on space.' : null}
+        </p>
+        <Big icon={Download} onClick={() => setDialog('save')}>
+          Save a backup
+        </Big>
+      </Card>
+      <Row lead={<Lead icon={KeyRound} />} name="Your helper PIN" sub={`Change your ${HELPER_PIN_LENGTH} numbers`} onClick={() => setDialog('pin')} />
       {chatOn(data) ? <p className="h-note">What’s said in a chat is the one thing that leaves this phone. Chat with Claude, on {who.name}’s pages, says where it goes.</p> : null}
       <a className="h-link is-last" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">
         Read the privacy policy
@@ -395,7 +376,6 @@ export function SetupAgain() {
   const [dialog, setDialog] = useState<null | 'save' | 'open' | 'pin' | 'erase'>(null);
   const [done, setDone] = useState<string | null>(null);
   const pin = data.security.helperPin;
-  const real = data.setup.mode === 'real';
   const close = () => setDialog(null);
 
   return (
@@ -403,8 +383,8 @@ export function SetupAgain() {
       <Done>{done}</Done>
       <Card>
         <h2>Moving to a new phone?</h2>
-        <p className="h-sub">{real ? 'Save a backup here, then open it on the new phone.' : 'Open a backup you saved on another phone.'}</p>
-        {real ? <Big onClick={() => setDialog('save')}>Save a backup</Big> : null}
+        <p className="h-sub">Save a backup here, then open it on the new phone.</p>
+        <Big onClick={() => setDialog('save')}>Save a backup</Big>
         <Button onClick={() => setDialog('open')}>Open a saved backup</Button>
       </Card>
       <Card>

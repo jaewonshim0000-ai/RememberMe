@@ -1,37 +1,22 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { IdbBackend, MemoryBackend, openIdb, type Backend } from '../lib/db';
-import { verifyPin } from '../lib/pin';
 import { buildLockedPreview, isPreviewEmpty } from '../lib/preview';
 import {
   collectGarbage,
   eraseEverything,
   loadAppData,
   mediaRefs,
-  seedSample,
-  stripMissingMedia,
   writesFor,
-  type DemoMediaLoader,
 } from '../lib/repo';
-import { DEMO_MEDIA, SAMPLE_PIN, demoAppData } from '../lib/seed';
-
-const noMedia: DemoMediaLoader = async () => new Set();
-
-const allMedia: DemoMediaLoader = async (backend) => {
-  const ids = new Set<string>();
-  for (const [id, { mime }] of Object.entries(DEMO_MEDIA)) {
-    await backend.putMedia({ id, blob: new Blob(['x'], { type: mime }), mime, createdAt: 0 });
-    ids.add(id);
-  }
-  return ids;
-};
+import { familyData, seedFamily } from './family';
 
 async function freshIdb(): Promise<Backend> {
   return new IdbBackend(await openIdb(new IDBFactory()));
 }
 
 describe('IndexedDB storage', () => {
-  it('a new install starts empty, in new mode, without fetching sample media', async () => {
+  it('a new install starts empty, in new mode', async () => {
     const backend = await freshIdb();
     const first = await loadAppData(backend);
     expect(first.setup).toEqual({ mode: 'new', wizardStep: 1, lastBackupAt: null });
@@ -45,40 +30,28 @@ describe('IndexedDB storage', () => {
     expect(await loadAppData(backend)).toEqual(first);
   });
 
-  it('seedSample loads the sample family with the sample PIN', async () => {
+  it('a set-up phone opens with everything it saved', async () => {
     const backend = await freshIdb();
-    const data = await seedSample(backend, noMedia);
-    expect(data.profile.preferredName).toBe('Peggy');
-    expect(data.contacts.map((c) => c.name)).toEqual(['Maya', 'Sam', 'Priya']);
-    expect(data.songs.map((s) => s.title)).toEqual(['The Riverside Waltz', "Peggy's lullaby", "Sunday hymns at St Mary's"]);
-    expect(data.setup).toEqual({ mode: 'sample', wizardStep: null, lastBackupAt: null });
-    expect(data.security.helperPin).toBeNull();
-    expect(data.security.lockEnabled).toBe(true);
-    expect(await verifyPin(SAMPLE_PIN, data.security.personPin!)).toBe(true);
-    // Media that could not be stored is not referenced.
-    expect(mediaRefs(data)).toEqual([]);
-    expect(await loadAppData(backend)).toEqual(data);
+    expect(await loadAppData(backend)).toMatchObject({ setup: { mode: 'new' } });
+    const saved = await seedFamily(backend);
+    expect(await loadAppData(backend)).toEqual(saved);
   });
 
-  it('opens an install from before Foundation as the sample family, keeping its data', async () => {
+  it('a phone that still has the made-up family from early versions starts empty', async () => {
     const backend = await freshIdb();
-    const old = demoAppData();
-    const writes = writesFor(old, ['profile', 'home', 'contacts', 'schedule', 'routines', 'memories', 'songs', 'approvals', 'prefs']);
-    writes.kv = { ...writes.kv, meta: { seeded: true, version: 1 } };
+    const data = await seedFamily(backend);
+    const writes = writesFor(data, ['setup']);
+    writes.kv = { setup: { ...data.setup, mode: 'sample' } };
     await backend.write(writes);
-
     const loaded = await loadAppData(backend);
-    expect(loaded.setup.mode).toBe('sample');
-    expect(loaded.profile.preferredName).toBe('Peggy');
-    expect(loaded.contacts).toHaveLength(3);
-    expect(await verifyPin(SAMPLE_PIN, loaded.security.personPin!)).toBe(true);
-    // The migration is written once, so the next load is identical.
-    expect(await loadAppData(backend)).toEqual(loaded);
+    expect(loaded.setup.mode).toBe('new');
+    expect(loaded.contacts).toEqual([]);
+    expect(await backend.listMediaIds()).toEqual([]);
   });
 
   it('persists a changed slice atomically', async () => {
     const backend = await freshIdb();
-    const data = await seedSample(backend, noMedia);
+    const data = await seedFamily(backend, []);
     const next = { ...data, approvals: { ...data.approvals, homeCue: false }, contacts: data.contacts.slice(0, 1) };
     await backend.write(writesFor(next, ['approvals', 'contacts']));
     const loaded = await loadAppData(backend);
@@ -89,22 +62,13 @@ describe('IndexedDB storage', () => {
 
   it('erasing leaves an empty locked preview and no data', async () => {
     const backend = await freshIdb();
-    await seedSample(backend, noMedia);
+    await seedFamily(backend, []);
     const erased = await eraseEverything(backend);
     expect(isPreviewEmpty(buildLockedPreview(erased))).toBe(true);
     expect(erased.setup.mode).toBe('new');
     const loaded = await loadAppData(backend);
     expect(loaded.contacts).toEqual([]);
     expect(loaded.profile.preferredName).toBe('');
-  });
-
-  it('restoring the demo deletes edits', async () => {
-    const backend = await freshIdb();
-    const data = await seedSample(backend, noMedia);
-    await backend.write(writesFor({ ...data, profile: { ...data.profile, preferredName: 'Changed' } }, ['profile']));
-    const restored = await seedSample(backend, noMedia);
-    expect(restored.profile.preferredName).toBe('Peggy');
-    expect((await loadAppData(backend)).profile.preferredName).toBe('Peggy');
   });
 });
 
@@ -136,6 +100,8 @@ describe('database upgrade', () => {
     const backend = new IdbBackend(await openIdb(factory));
     const data = await loadAppData(backend);
     expect(data.profile.preferredName).toBe('Ada');
+    // Saved before there was a set-up: nothing is lost, and set-up starts from it.
+    expect(data.setup).toMatchObject({ mode: 'new', wizardStep: 1 });
     // Saved before lock-screen help existed: it gets the default.
     expect(data.security.lockHelp).toBe(true);
     // Saved before the note and the help card existed: they get their defaults.
@@ -155,7 +121,7 @@ describe('database upgrade', () => {
 describe('media', () => {
   it('keeps references to media that was stored', async () => {
     const backend = new MemoryBackend();
-    const data = await seedSample(backend, allMedia);
+    const data = await seedFamily(backend);
     expect(mediaRefs(data)).toContain('demo-maya');
     expect(mediaRefs(data)).toEqual(
       expect.arrayContaining(['demo-song-waltz', 'demo-song-lullaby', 'demo-record-player', 'demo-maya-message', 'demo-sam-message']),
@@ -165,7 +131,7 @@ describe('media', () => {
 
   it('cleans up unreferenced media but keeps protected ids', async () => {
     const backend = new MemoryBackend();
-    const data = await seedSample(backend, allMedia);
+    const data = await seedFamily(backend);
     await backend.putMedia({ id: 'orphan', blob: new Blob(['o']), mime: 'image/png', createdAt: 0 });
     await backend.putMedia({ id: 'draft', blob: new Blob(['d']), mime: 'image/png', createdAt: 0 });
     const withoutMemories = { ...data, memories: [], songs: data.songs.filter((s) => s.id !== 'song-lullaby') };
@@ -182,25 +148,18 @@ describe('media', () => {
     expect(await backend.getMedia('orphan')).toBeUndefined();
   });
 
-  it('reset deletes all stored media', async () => {
+  it('erasing deletes all stored media', async () => {
     const backend = new MemoryBackend();
-    await seedSample(backend, allMedia);
+    await seedFamily(backend);
     await backend.putMedia({ id: 'mine', blob: new Blob(['m']), mime: 'image/png', createdAt: 0 });
-    await seedSample(backend, noMedia);
+    await eraseEverything(backend);
     expect(await backend.listMediaIds()).toEqual([]);
-  });
-
-  it('strips references to missing media', () => {
-    const data = stripMissingMedia(demoAppData(), new Set(['demo-maya']));
-    expect(mediaRefs(data)).toEqual(['demo-maya']);
-    expect(data.profile.photo).toBeNull();
-    expect(data.routines[0].steps[1].audio).toBeNull();
   });
 });
 
 describe('life story media', () => {
-  it('keeps chapter photos and stories, and drops only what is missing', () => {
-    const data = demoAppData();
+  it('counts chapter photos and stories as in use', () => {
+    const data = familyData();
     const [first] = data.profile.chapters!;
     first.photo = { id: 'chapter-photo', alt: '' };
     first.stories = [
@@ -208,8 +167,5 @@ describe('life story media', () => {
       { audio: { id: 'told-2', transcript: '' }, at: 2 },
     ];
     expect(mediaRefs(data)).toEqual(expect.arrayContaining(['chapter-photo', 'told-1', 'told-2']));
-    const kept = stripMissingMedia(data, new Set(['told-2'])).profile.chapters![0];
-    expect(kept.photo).toBeNull();
-    expect(kept.stories?.map((s) => s.audio.id)).toEqual(['told-2']);
   });
 });

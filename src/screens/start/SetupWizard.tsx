@@ -17,6 +17,7 @@ import type { AppData, Contact } from '../../lib/types';
 import { LockedPreviewModal, useSaver, useWho } from '../setup/common';
 import { ShowSwitches } from '../setup/SetupPrivacy';
 import { PronounField } from '../setup/SetupYou';
+import { TOUR } from '../setup/Tour';
 
 type Next = (changes?: Partial<AppData>) => Promise<void>;
 
@@ -179,7 +180,7 @@ function NumbersStep({ frame, onNext }: StepProps) {
     <Frame
       {...frame}
       title={`Choose ${who.name}’s ${PIN_LENGTH} numbers`}
-      sub={`${who.They} ${who.verb('open', 'opens')} RememberMe with them. Pick different ones from the phone’s own, or leave them out and it opens straight to Today.`}
+      sub={`${who.They} ${who.verb('open', 'opens')} RememberMe with them. Pick different ones from the phone’s own.`}
       skip={{
         label: 'Open without numbers',
         onClick: () => void onNext({ security: { ...data.security, personPin: null, lockEnabled: false } }),
@@ -335,6 +336,9 @@ export function SetupDone() {
         <Big look="line" onClick={() => navigate('/setup/pages')}>
           Add more first
         </Big>
+        <button type="button" className="h-link is-plain" onClick={() => navigate(TOUR)}>
+          New to this? Show me around
+        </button>
         <p className="h-note">Photos, music and {who.their} day can wait. Add them whenever you like.</p>
       </div>
     </Page>

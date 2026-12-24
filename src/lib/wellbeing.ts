@@ -76,9 +76,6 @@ export function toolForRoute(route: Pick<Route, 'name' | 'tile'>): ToolId | null
       return route.name;
     case 'chat':
       return 'chat';
-    case 'call':
-    case 'locked-call':
-      return 'call';
     case 'locked-tile':
       return route.tile ?? null;
     default:

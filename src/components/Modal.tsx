@@ -1,29 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/**
- * An accessible dialog drawn inside the phone screen. Focus moves into the
- * dialog, stays there while it is open, and returns when it closes.
- */
-export function Modal({
-  title,
-  children,
-  onClose,
-  full = false,
-  hideTitle = false,
-}: {
-  title: string;
-  children: ReactNode;
-  onClose: () => void;
-  /** Fill the phone screen, used for the locked-view preview. */
-  full?: boolean;
-  hideTitle?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const titleId = useId();
+/** Focus moves into the dialog, stays there while it is open, and returns when it closes. Escape closes it. */
+export function useDialog(ref: RefObject<HTMLElement>, onClose: () => void) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -62,6 +44,26 @@ export function Modal({
       if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
     };
   }, []);
+}
+
+/** An accessible dialog drawn inside the phone screen. */
+export function Modal({
+  title,
+  children,
+  onClose,
+  full = false,
+  hideTitle = false,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  /** Fill the phone screen, used for the locked-view preview. */
+  full?: boolean;
+  hideTitle?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useDialog(ref, onClose);
 
   const root = document.getElementById('modal-root') ?? document.body;
   return createPortal(

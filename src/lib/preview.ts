@@ -1,4 +1,4 @@
-import type { AppData, CallMode, Contact, MediaId, TodayNote } from './types';
+import type { AppData, Contact, MediaId, TodayNote } from './types';
 
 /**
  * The only data the locked help screens may read.
@@ -12,7 +12,9 @@ export interface LockedPhoto {
   alt: string;
 }
 
-export type LockedCall = { mode: 'demo' } | { mode: 'phone'; phone: string };
+export interface LockedCall {
+  phone: string;
+}
 
 export interface LockedContact {
   name: string | null;
@@ -58,9 +60,7 @@ export function helpCardContact(source: Pick<AppData, 'contacts' | 'approvals'>)
   );
 }
 
-type PreviewSource = Pick<AppData, 'profile' | 'home' | 'contacts' | 'schedule' | 'approvals'> & {
-  prefs: { callMode: CallMode };
-};
+type PreviewSource = Pick<AppData, 'profile' | 'home' | 'contacts' | 'schedule' | 'approvals'>;
 
 function text(value: string): string | null {
   const trimmed = value.trim();
@@ -90,9 +90,8 @@ export function buildLockedPreview(source: PreviewSource): LockedPreview {
     const phone = text(c.phone);
     let call: LockedCall | null = null;
     if (a.contact.call && phone) {
-      // The number is copied only when the helper chose real dialing, after
-      // being told the phone's dialer may show it.
-      call = source.prefs.callMode === 'phone' ? { mode: 'phone', phone } : { mode: 'demo' };
+      // The helper has been told the phone's dialer may show the number.
+      call = { phone };
     }
     const voiceRef = a.contact.voice ? c.voice : null;
     if (voiceRef) mediaIds.push(voiceRef.id);
@@ -102,9 +101,7 @@ export function buildLockedPreview(source: PreviewSource): LockedPreview {
     }
   }
 
-  const callFor = (phone: string): LockedCall | null =>
-    // The number is copied only when the helper chose real dialing.
-    text(phone) ? (source.prefs.callMode === 'phone' ? { mode: 'phone', phone: phone.trim() } : { mode: 'demo' }) : null;
+  const callFor = (phone: string): LockedCall | null => (text(phone) ? { phone: phone.trim() } : null);
 
   const cardContact = a.helpCard.contact ? helpCardContact(source) : undefined;
   const cardContactName = cardContact ? text(cardContact.name) : null;

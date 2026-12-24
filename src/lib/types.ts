@@ -261,15 +261,12 @@ export interface HelpCardSettings {
 }
 
 export type TextSize = 'standard' | 'large' | 'xlarge';
-export type CallMode = 'demo' | 'phone';
 export type GameCards = 4 | 6 | 8;
 
 export interface Prefs {
   textSize: TextSize;
   /** Show Read aloud buttons. */
   readAloud: boolean;
-  /** 'demo' never dials. 'phone' hands the number to the phone's dialer. */
-  callMode: CallMode;
   /** Favourite music starts by itself after unlock and plays in the background. */
   backgroundMusic: boolean;
   /** How many cards Photo match deals. The last size picked is remembered. */
@@ -343,14 +340,14 @@ export interface AssistantSettings {
 export interface Security {
   /** Null when the in-app lock is off. */
   personPin: PinHash | null;
-  /** Null only in 'new' mode before wizard step 1, and in 'sample' mode. */
+  /** Null only in 'new' mode, before wizard step 1. */
   helperPin: PinHash | null;
   lockEnabled: boolean;
   /** Android: show "Tap for help" on the phone's lock screen (real mode only). */
   lockHelp: boolean;
 }
 
-export type AppMode = 'new' | 'sample' | 'real';
+export type AppMode = 'new' | 'real';
 
 export interface SetupState {
   mode: AppMode;

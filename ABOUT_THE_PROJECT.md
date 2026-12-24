@@ -40,7 +40,7 @@ RememberMe is a phone-first app that a person living with dementia sets up toget
 - A complete, working app on both the web and Android, not just a mockup.
 - Help that works **without unlocking**, including from the Android lock screen.
 - A privacy design where nothing appears before unlock unless someone approved it.
-- A guided six-step setup that a family can finish in one sitting, plus a sample family (the fictional Peggy and family) for trying it out.
+- A guided six-step setup that a family can finish in one sitting, plus an optional look round for anyone new to it.
 - "What helps," which turns everyday use into something families can learn from, without making medical claims.
 - Accessibility built in from the start rather than added at the end.
 

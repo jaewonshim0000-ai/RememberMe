@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { emptyApprovals, emptyAppData } from '../lib/defaults';
 import { buildLockedPreview, isPreviewEmpty } from '../lib/preview';
-import { demoAppData } from '../lib/seed';
+import { familyData } from './family';
 import { ownHelpMessage, setShowing, showing, SHOWS, tidyApprovals } from '../lib/shows';
 import type { AppData } from '../lib/types';
 import { quote, whoIs } from '../lib/who';
 import { withContact, withoutContact } from '../screens/setup/SetupFamily';
 
-/** The sample family with only these showing. */
+/** The family with only these showing. */
 const only = (...ids: Array<(typeof SHOWS)[number]>): AppData =>
-  ids.reduce((d, id) => ({ ...d, approvals: setShowing(d, id, true) }), { ...demoAppData(), approvals: emptyApprovals() });
+  ids.reduce((d, id) => ({ ...d, approvals: setShowing(d, id, true) }), { ...familyData(), approvals: emptyApprovals() });
 const seen = (d: AppData) => JSON.stringify(buildLockedPreview(d));
 
 describe('what shows without the numbers', () => {
@@ -36,7 +36,7 @@ describe('what shows without the numbers', () => {
   });
 
   it("knows a helper's own message from the app's", () => {
-    const d = demoAppData();
+    const d = familyData();
     const message = (words: string) => ownHelpMessage({ ...d.approvals, helpCard: { ...d.approvals.helpCard, message: words } });
     expect(message('  ')).toBeNull();
     expect(message("I'm having trouble finding my way. Could you please help me?")).toBeNull();

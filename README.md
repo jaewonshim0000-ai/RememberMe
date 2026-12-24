@@ -62,7 +62,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 ## For Helpers
 
 - **Six-step setup** that a family can finish together in one sitting: a helper PIN, their name and photo, their PIN (or none), home, one trusted person, and what may show before unlock. Every step saves as you go.
-- **A sample family** (the fictional Peggy and family) to look around first, removed with one tap when you're ready to set up for real.
+- **Show me around**, an optional look round the Helper's pages, one thing at a time.
 - **Helper setup** behind its own PIN, to add family, memories, music, routines and photos, record voice messages, and see What helps.
 - **Encrypted backups** in one file, to move to a new phone or recover from a lost one.
 
@@ -84,7 +84,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 
 ## Try it
 
-- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Look around first* for the sample family (PIN `2580`).
+- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Set up for someone*: a helper PIN, a name and four numbers are enough to start, and the rest can be skipped.
 - **On a phone:** open it in the phone's browser over your home Wi-Fi, or install the Android app.
 
 Full instructions for running, testing, building the phone apps and setting up Have a chat are in **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. Publishing them is in **[docs/PUBLISHING.md](docs/PUBLISHING.md)**.
@@ -93,6 +93,6 @@ Full instructions for running, testing, building the phone apps and setting up H
 
 React and TypeScript, packaged for Android and iPhone with Capacitor, with native Java for Android's lock-screen help. Data lives in the phone's own storage, and PINs and backups are protected with the Web Crypto API. Have a chat runs through a small Node server that holds the Claude API key, so the key never ships in the app.
 
-## Sample content
+## Pictures and sounds
 
-All sample people, places and numbers are fictional. Phone numbers use the UK range reserved for drama (07700 900xxx). The illustrations were drawn for this project, the voice clips were generated locally, and the two songs are original music-box melodies.
+The illustrations were drawn for this project, and the spoken phrases for *I need…* were generated locally. The people in the store pictures and the tests are fictional, and their phone numbers use the UK range reserved for drama (07700 900xxx).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWellbeing } from '../lib/defaults';
 import { parseRoute } from '../lib/router';
-import { sampleWellbeing } from '../lib/seed';
+import { familyWellbeing } from './family';
 import type { Wellbeing } from '../lib/types';
 import {
   addUse,
@@ -36,7 +36,6 @@ describe('logging tool use', () => {
     expect(toolForRoute(parseRoute('/music'))).toBe('music');
     expect(toolForRoute(parseRoute('/family/contact-maya'))).toBe('family');
     expect(toolForRoute(parseRoute('/help/home'))).toBe('home');
-    expect(toolForRoute(parseRoute('/help/call'))).toBe('call');
     expect(toolForRoute(parseRoute('/game'))).toBe('game');
     expect(toolForRoute(parseRoute('/chat'))).toBe('chat');
     expect(toolForRoute(parseRoute('/today'))).toBeNull();
@@ -124,8 +123,8 @@ describe('charts', () => {
     expect(JSON.stringify(payload)).not.toMatch(/"id"/);
   });
 
-  it('gives the sample family eight weeks of history', () => {
-    const s = sampleWellbeing(T);
+  it('fills eight weeks of the chart', () => {
+    const s = familyWellbeing(T);
     expect(s.wins.length).toBeGreaterThan(30);
     expect(helpedMost(s, T).counts[0].key).toBe('music');
     expect(s.moodNotes.some((n) => n.checkIn)).toBe(true);

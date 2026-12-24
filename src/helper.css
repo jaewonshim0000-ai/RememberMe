@@ -345,7 +345,7 @@
 }
 
 /* Things to do in order, somewhere else on the phone. */
-.h-steps {
+.h-how {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -356,12 +356,12 @@
   font-size: 1.125rem;
   line-height: 1.39;
 }
-.h-steps li {
+.h-how li {
   position: relative;
   padding-left: 44px;
   counter-increment: step;
 }
-.h-steps li::before {
+.h-how li::before {
   content: counter(step);
   position: absolute;
   left: 0;
@@ -506,17 +506,6 @@
   width: 44px;
   height: 44px;
 }
-.sample-pill {
-  align-self: center;
-  margin-left: auto;
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: #fff0c7;
-  color: #4a3000;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
 /* ---------- Their day ---------- */
 
 .h-plan {
@@ -722,6 +711,34 @@
 .h-foot .h-note {
   text-align: center;
 }
+/* On a shorter phone, choosing a PIN closes up so every key shows without scrolling. */
+@media (max-height: 843px) {
+  .first-run:has(.keypad) .page-body {
+    gap: 8px;
+    padding-top: max(8px, 16px - env(safe-area-inset-top));
+  }
+  .first-run:has(.keypad) .page-top .pill {
+    min-height: 48px;
+  }
+  .first-run:has(.keypad) .h-foot {
+    padding-block: 4px max(4px, 12px - env(safe-area-inset-bottom));
+  }
+  .first-run:has(.keypad) .h-foot .h-note {
+    display: none;
+  }
+  .first-run :is(.choose-pin, .pinpad) {
+    gap: 8px;
+  }
+  .first-run .pin-dots {
+    padding: 0;
+  }
+  .first-run .keypad {
+    gap: 8px;
+  }
+  .first-run .key {
+    min-height: clamp(3rem, 7.6vh, 4.5rem);
+  }
+}
 
 /* What to do next, at the bottom of a page that says one thing. */
 .h-end {
@@ -800,4 +817,116 @@
 }
 .h-more > .edit-fold-body {
   padding: 6px 0 14px;
+}
+
+/* ---------- Show me around ---------- */
+
+.tour {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+}
+.tour[hidden] {
+  display: none;
+}
+.tour-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 22, 30, 0.66);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+/* The space beside the lit part. If the bubble needs more, it covers some of the lit part, never its own words. */
+.tour-room {
+  position: absolute;
+  inset: 8px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.tour-room.is-under {
+  justify-content: flex-end;
+}
+.is-under > .tour-bubble {
+  margin-bottom: auto;
+}
+.is-over > .tour-bubble {
+  margin-top: auto;
+}
+.tour-bubble {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 14px 14px 18px;
+  border-radius: 20px;
+  background: #23242b;
+  color: #fff;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  animation: tour-in 0.22s ease-out;
+}
+.tour-bubble::before {
+  content: '';
+  position: absolute;
+  /* Measured from the screen's edge; the bubble starts 16px in. */
+  left: clamp(20px, calc(var(--arrow) - 16px), calc(100% - 20px));
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  background: inherit;
+  border-radius: 4px;
+  transform: rotate(45deg);
+}
+.is-under > .tour-bubble::before {
+  top: -8px;
+}
+.is-over > .tour-bubble::before {
+  bottom: -8px;
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tour-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tour-dots {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.tour-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #8b8d98;
+}
+.tour-dots .is-now {
+  width: 22px;
+  background: #fff;
+}
+.tour-skip,
+.tour-next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #fff;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tour-next {
+  background: #fff;
+  color: #23242b;
 }

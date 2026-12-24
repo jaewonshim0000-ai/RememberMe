@@ -9,12 +9,9 @@ import {
   collectGarbage,
   eraseEverything,
   estimateBackupBytes as estimateBytes,
-  fetchDemoMedia,
   loadAppData,
   restoreBackupContents,
-  seedSample,
   writesFor,
-  type DemoMediaLoader,
   type Slice,
 } from './repo';
 import type { AppData, MediaId, Wellbeing } from './types';
@@ -35,8 +32,6 @@ export interface Store {
   mediaUrl(id: MediaId): Promise<string | null>;
   /** The latest data, updated as soon as a save commits (before React re-renders). */
   snapshot(): AppData;
-  /** Deletes everything and loads the fictional sample family. */
-  startSample(): Promise<void>;
   /** Builds an encrypted backup of everything. */
   createBackup(password: string): Promise<Blob>;
   estimateBackupBytes(): Promise<number>;
@@ -57,10 +52,9 @@ interface ProviderProps {
   children: ReactNode;
   /** Injected in tests. */
   backend?: Backend;
-  loader?: DemoMediaLoader;
 }
 
-export function StoreProvider({ children, backend: injected, loader = fetchDemoMedia }: ProviderProps) {
+export function StoreProvider({ children, backend: injected }: ProviderProps) {
   const backendRef = useRef<Backend>(injected ?? new MemoryBackend());
   const cacheRef = useRef(new MediaCache(backendRef.current));
   const dataRef = useRef<AppData>(emptyAppData());
@@ -115,7 +109,7 @@ export function StoreProvider({ children, backend: injected, loader = fetchDemoM
     return () => {
       cancelled = true;
     };
-    // Runs once per provider; the injected backend and loader never change.
+    // Runs once per provider; the injected backend never changes.
   }, []);
 
   const save = useCallback(
@@ -199,11 +193,6 @@ export function StoreProvider({ children, backend: injected, loader = fetchDemoM
     [commit, enqueue],
   );
 
-  const startSample = useCallback(
-    () => replaceAll(() => seedSample(backendRef.current, loader)),
-    [replaceAll, loader],
-  );
-
   const snapshot = useCallback(() => dataRef.current, []);
 
   const createBackup = useCallback(
@@ -234,13 +223,12 @@ export function StoreProvider({ children, backend: injected, loader = fetchDemoM
       addMedia,
       mediaUrl,
       snapshot,
-      startSample,
       createBackup,
       estimateBackupBytes,
       applyBackup,
       eraseEverything: doErase,
     }),
-    [ready, persistent, data, preview, save, updateWellbeing, addMedia, mediaUrl, snapshot, startSample, createBackup, estimateBackupBytes, applyBackup, doErase],
+    [ready, persistent, data, preview, save, updateWellbeing, addMedia, mediaUrl, snapshot, createBackup, estimateBackupBytes, applyBackup, doErase],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

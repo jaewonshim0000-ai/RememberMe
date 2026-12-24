@@ -258,7 +258,7 @@ export function Row({
 }) {
   const { navigate } = useNav();
   return (
-    <button type="button" className="h-row" onClick={onClick ?? (() => navigate(path ?? '/setup'))}>
+    <button type="button" className="h-row" data-path={path} onClick={onClick ?? (() => navigate(path ?? '/setup'))}>
       {lead}
       <span className="h-words">
         <b>{name}</b>

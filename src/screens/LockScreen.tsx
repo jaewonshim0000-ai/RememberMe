@@ -3,7 +3,6 @@ import { useNav } from '../app/nav';
 import { Big, Page, Title } from '../components/Page';
 import { Photo } from '../components/Photo';
 import { PinPad, type PinResult } from '../components/PinPad';
-import { SAMPLE_PIN } from '../lib/seed';
 import { PIN_LENGTH } from '../lib/session';
 import { useStore } from '../lib/store';
 
@@ -15,7 +14,7 @@ const WRONG = 'Those numbers were not right. Try again, or tap I need help.';
  */
 export function LockScreen() {
   const { submitPin, navigate } = useNav();
-  const { data, preview } = useStore();
+  const { preview } = useStore();
   const name = preview.you.name;
   const photo = preview.you.photo && preview.mediaIds.includes(preview.you.photo.id) ? preview.you.photo : null;
 
@@ -26,11 +25,6 @@ export function LockScreen() {
 
   return (
     <Page tint="cream" className="lock">
-      {data.setup.mode === 'sample' ? (
-        <button type="button" className="lock-sample" onClick={() => void submitPin(SAMPLE_PIN)}>
-          Sample family · PIN {SAMPLE_PIN}
-        </button>
-      ) : null}
       <header className="hello">
         {photo ? <Photo photo={photo} kind="person" name={name ?? undefined} /> : null}
         <div>

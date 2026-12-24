@@ -160,14 +160,14 @@ function useNeedSpeech(enabled: boolean) {
 /** Calls the trusted person. While locked, only someone the helper lets be called before unlock. */
 function CallSomeone() {
   const { data, preview } = useStore();
-  const { session, navigate } = useNav();
+  const { session } = useNav();
   if (session.unlocked) {
     const contact = trustedContact(data);
     return contact ? <CallAction contact={contact} /> : null;
   }
   const shown = preview.contact?.call ? preview.contact : preview.helpCard.contact;
   if (!shown?.call) return null;
-  return <CallButton call={shown.call} name={shown.name} onDemo={() => navigate(shown === preview.contact ? '/help/call' : '/card')} />;
+  return <CallButton call={shown.call} name={shown.name} />;
 }
 
 /**

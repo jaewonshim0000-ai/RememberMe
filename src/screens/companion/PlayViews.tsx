@@ -12,14 +12,14 @@ import { SAYINGS } from '../../lib/talk';
 import { useNow } from '../../lib/useNow';
 
 const BASE = import.meta.env.BASE_URL ?? '/';
-const cat = <img className="photo" src={`${BASE}demo/cat.svg`} alt="" />;
+const cat = <img className="photo" src={`${BASE}pictures/cat.svg`} alt="" />;
 
 /** Everything there is to enjoy, one tap from anywhere. */
 export function Enjoy() {
   const { data } = useStore();
   const { navigate } = useNav();
-  // A different photo each day, and the one that opens. Not the sample family's cat, which is on Play.
-  const memory = pickForDay(data.memories.filter((m) => m.photo && m.photo.id !== 'demo-cat'), useNow());
+  // A different photo each day, and the one that opens.
+  const memory = pickForDay(data.memories.filter((m) => m.photo), useNow());
   const paths = { memories: memory ? `/memories/${memory.id}` : '/memories', music: '/music', play: '/play', chat: '/chat' };
   const tiles: Array<Tile & { id: keyof typeof paths }> = [
     { id: 'memories', label: 'Memories', photo: memory?.photo, art: <Images size={84} strokeWidth={2} /> },

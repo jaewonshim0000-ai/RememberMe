@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { emptyAppData } from '../lib/defaults';
 import { buildDeck, fallbackPictures, flipCard, isFaceUp, isFinished, newGame, personalPictures, type GameCard } from '../lib/game';
-import { demoAppData } from '../lib/seed';
+import { familyData } from './family';
 
 /** Always picks the first option, so shuffles keep their order. */
 const noShuffle = () => 0.999999;
 
 describe('pictures', () => {
   it('uses their own photos with their names and captions, never twice', () => {
-    const pics = personalPictures(demoAppData());
+    const pics = personalPictures(familyData());
     const labels = pics.map((p) => p.label);
     expect(labels).toContain('Peggy');
     expect(labels).toContain('Maya');
@@ -19,12 +19,12 @@ describe('pictures', () => {
   it('fills up with bundled pictures when there are too few photos', () => {
     const deck = buildDeck(personalPictures(emptyAppData()), fallbackPictures('/'), 6);
     expect(deck).toHaveLength(6);
-    expect(deck.every((c) => c.picture.src?.startsWith('/demo/'))).toBe(true);
+    expect(deck.every((c) => c.picture.src?.startsWith('/pictures/'))).toBe(true);
   });
 
   it('deals each picture exactly twice', () => {
     for (const size of [4, 6, 8] as const) {
-      const deck = buildDeck(personalPictures(demoAppData()), fallbackPictures('/'), size);
+      const deck = buildDeck(personalPictures(familyData()), fallbackPictures('/'), size);
       const counts = new Map<string, number>();
       deck.forEach((c) => counts.set(c.picture.key, (counts.get(c.picture.key) ?? 0) + 1));
       expect(deck).toHaveLength(size);

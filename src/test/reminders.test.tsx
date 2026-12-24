@@ -23,9 +23,9 @@ vi.mock('../lib/lockHelp', () => ({
 
 import { App } from '../App';
 import { MemoryBackend } from '../lib/db';
-import { hashPin } from '../lib/pin';
 import { GENERIC_REMINDER, reminderRules, type ReminderRule } from '../lib/reminders';
-import { seedSample, writeAll } from '../lib/repo';
+import { writeAll } from '../lib/repo';
+import { HELPER_PIN, seedFamily } from './family';
 import type { Routine, Schedule } from '../lib/types';
 
 const NOON = new Date(2026, 10, 18, 12, 0); // a Wednesday
@@ -78,20 +78,16 @@ describe('reminders in Settings', () => {
   async function openSettings() {
     const user = userEvent.setup();
     const backend = new MemoryBackend();
-    const data = await seedSample(backend, async () => new Set());
-    await writeAll(backend, {
-      ...data,
-      setup: { ...data.setup, mode: 'real' },
-      security: { ...data.security, lockEnabled: false, helperPin: await hashPin('246810') },
-    });
-    render(<App backend={backend} loader={async () => new Set()} />);
+    const data = await seedFamily(backend, []);
+    await writeAll(backend, { ...data, security: { ...data.security, lockEnabled: false } });
+    render(<App backend={backend} />);
     await screen.findByRole('button', { name: /^Help/ });
     act(() => {
       window.history.pushState(null, '', '#/you');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await user.click(await screen.findByRole('button', { name: 'For my helper' }));
-    for (const d of '246810') await user.click(await screen.findByRole('button', { name: d }));
+    for (const d of HELPER_PIN) await user.click(await screen.findByRole('button', { name: d }));
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
     await user.click(screen.getByRole('button', { name: /^Reminders and calls/ }));

@@ -24,7 +24,6 @@ export type Tint =
   | 'play'
   | 'chat'
   | 'help'
-  | 'calling'
   | 'message'
   | 'better'
   | 'night'

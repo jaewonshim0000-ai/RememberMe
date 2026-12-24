@@ -1,33 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { BackupError, backupFilename, blobBytes, decodeBackup, encodeBackup, formatBytes } from '../lib/backup';
 import { MemoryBackend } from '../lib/db';
-import { hashPin, verifyPin } from '../lib/pin';
-import { collectBackup, loadAppData, restoreBackupContents, seedSample, writesFor, type DemoMediaLoader } from '../lib/repo';
-import { DEMO_MEDIA } from '../lib/seed';
+import { verifyPin } from '../lib/pin';
+import { collectBackup, loadAppData, restoreBackupContents } from '../lib/repo';
 import type { AppData } from '../lib/types';
+import { FAMILY_PIN, HELPER_PIN, seedFamily } from './family';
 
 const PW = 'correct horse battery';
 
-const allMedia: DemoMediaLoader = async (backend) => {
-  const ids = new Set<string>();
-  for (const [id, { mime }] of Object.entries(DEMO_MEDIA)) {
-    await backend.putMedia({ id, blob: new Blob([`bytes of ${id}`], { type: mime }), mime, createdAt: 7 });
-    ids.add(id);
-  }
-  return ids;
-};
-
-/** A set-up ("real") profile built from the sample family, with real PINs. */
 async function realBackend(): Promise<{ backend: MemoryBackend; data: AppData }> {
   const backend = new MemoryBackend();
-  const sample = await seedSample(backend, allMedia);
-  const data: AppData = {
-    ...sample,
-    setup: { mode: 'real', wizardStep: null, lastBackupAt: null },
-    security: { personPin: await hashPin('1357'), helperPin: await hashPin('246810'), lockEnabled: true, lockHelp: true },
-  };
-  await backend.write(writesFor(data, ['security', 'setup']));
-  return { backend, data };
+  return { backend, data: await seedFamily(backend) };
 }
 
 async function codeOf(p: Promise<unknown>): Promise<string> {
@@ -98,8 +81,8 @@ describe('backup files', () => {
     expect(restored.profile).toEqual(data.profile);
     expect(restored.contacts).toEqual(data.contacts);
     expect(restored.setup).toEqual({ mode: 'real', wizardStep: null, lastBackupAt: null });
-    expect(await verifyPin('1357', restored.security.personPin!)).toBe(true);
-    expect(await verifyPin('246810', restored.security.helperPin!)).toBe(true);
+    expect(await verifyPin(FAMILY_PIN, restored.security.personPin!)).toBe(true);
+    expect(await verifyPin(HELPER_PIN, restored.security.helperPin!)).toBe(true);
     expect(await target.listMediaIds()).not.toContain('old');
     expect(await loadAppData(target)).toEqual(restored);
   });

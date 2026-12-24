@@ -4,7 +4,6 @@ export type RouteName =
   | 'lock'
   | 'help'
   | 'locked-tile'
-  | 'locked-call'
   | 'today'
   | 'enjoy'
   | 'better'
@@ -12,7 +11,6 @@ export type RouteName =
   | 'places'
   | 'family'
   | 'contact'
-  | 'call'
   | 'you'
   | 'story'
   | 'routine'
@@ -71,12 +69,14 @@ export interface Route {
   from?: 'help' | 'today';
   /** The page behind a screen's "More" button: everything that doesn't fit on one calm page. */
   more?: true;
+  /** How far the helper's look round has got, from 1 (see screens/setup/Tour.tsx). */
+  tour?: number;
 }
 
 const TILES: readonly TileId[] = ['home', 'family', 'you', 'routine'];
 
 /** Routes that may render while RememberMe is locked. */
-const LOCKED_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(['lock', 'help', 'locked-tile', 'locked-call', 'needs', 'card']);
+const LOCKED_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(['lock', 'help', 'locked-tile', 'needs', 'card']);
 
 export function isLockedSafe(name: RouteName): boolean {
   return LOCKED_ROUTES.has(name);
@@ -90,7 +90,13 @@ export function parseRoute(rawPath: string): Route {
   const from: Route['from'] = fromParam === 'help' || fromParam === 'today' ? fromParam : undefined;
   const parts = pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
   const normalised = '/' + parts.map(encodeURIComponent).join('/') + (queryString ? `?${queryString}` : '');
-  const base: Pick<Route, 'path' | 'from' | 'more'> = { path: normalised, from, ...(query.has('more') ? { more: true } : {}) };
+  const tour = Number(query.get('tour'));
+  const base: Pick<Route, 'path' | 'from' | 'more' | 'tour'> = {
+    path: normalised,
+    from,
+    ...(query.has('more') ? { more: true } : {}),
+    ...(tour > 0 ? { tour } : {}),
+  };
   const [a, b, c, d] = parts;
 
   switch (a) {
@@ -106,7 +112,6 @@ export function parseRoute(rawPath: string): Route {
       return parts.length === 1 ? { ...base, name: 'start' } : { ...base, name: 'not-found' };
     case 'help':
       if (parts.length === 1) return { ...base, name: 'help' };
-      if (parts.length === 2 && b === 'call') return { ...base, name: 'locked-call' };
       if (parts.length === 2 && (TILES as readonly string[]).includes(b)) {
         return { ...base, name: 'locked-tile', tile: b as TileId };
       }
@@ -123,8 +128,6 @@ export function parseRoute(rawPath: string): Route {
       if (parts.length === 1) return { ...base, name: 'family' };
       if (parts.length === 2) return { ...base, name: 'contact', id: b };
       return { ...base, name: 'not-found' };
-    case 'call':
-      return parts.length === 2 ? { ...base, name: 'call', id: b } : { ...base, name: 'not-found' };
     case 'you':
       if (parts.length === 2 && b === 'story') return { ...base, name: 'story' };
       return parts.length === 1 ? { ...base, name: 'you' } : { ...base, name: 'not-found' };
@@ -185,8 +188,6 @@ export function resolveRoute(rawPath: string, unlocked: boolean, mode: AppMode =
       return { route: parseRoute('/today'), blockedPrivate: false };
     case 'locked-tile':
       return { route: parseRoute(`/${route.tile}?from=help`), blockedPrivate: false };
-    case 'locked-call':
-      return { route: parseRoute('/family?from=help'), blockedPrivate: false };
     default:
       return { route, blockedPrivate: false };
   }

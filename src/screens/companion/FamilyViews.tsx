@@ -3,7 +3,7 @@ import { songTitle } from '../../app/music';
 import { useNav } from '../../app/nav';
 import { backTarget, withFrom } from '../../app/paths';
 import { Empty, Foot, Page, Part, Title } from '../../components/Page';
-import { CallButton, Calling } from '../../components/PhoneCall';
+import { CallButton } from '../../components/PhoneCall';
 import { Photo } from '../../components/Photo';
 import { PhotoGrid } from '../../components/PhotoGrid';
 import { SongRow } from '../../components/SongRow';
@@ -21,17 +21,14 @@ export function sortContacts(contacts: Contact[]): Contact[] {
 
 /** Calls this person, or nothing at all when they have no number. */
 export function CallAction({ contact, card = false }: { contact: Contact; card?: boolean }) {
-  const { data } = useStore();
-  const { route, navigate } = useNav();
   const phone = contact.phone.trim();
   if (!phone) return null;
   const name = contact.name.trim();
   return (
     <CallButton
-      call={data.prefs.callMode === 'phone' ? { mode: 'phone', phone } : { mode: 'demo' }}
+      call={{ phone }}
       name={name || null}
       photo={card ? <Photo photo={contact.photo && { id: contact.photo.id, alt: '' }} kind="person" name={name} /> : undefined}
-      onDemo={() => navigate(withFrom(`/call/${contact.id}`, route))}
     />
   );
 }
@@ -150,21 +147,6 @@ export function VoiceMessage({ voice, name, quiet = false }: { voice: NonNullabl
       look={`big big-${quiet ? 'line' : 'fill'}`}
       transcriptLabel={name ? `What ${name} says:` : 'What they say:'}
       onPlay={() => noteUse('voice')}
-    />
-  );
-}
-
-export function DemoCall() {
-  const { data } = useStore();
-  const { route, navigate } = useNav();
-  const contact = data.contacts.find((c) => c.id === route.id);
-  if (!contact) return <ContactDetail />;
-  return (
-    <Calling
-      photo={<Photo photo={contact.photo} kind="person" name={contact.name} className="page-face" />}
-      name={contact.name.trim() || null}
-      relationship={contact.relationship.trim() || null}
-      onEnd={() => navigate(withFrom(`/family/${contact.id}`, route))}
     />
   );
 }

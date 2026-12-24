@@ -66,9 +66,6 @@
 .page-help {
   --page: #f5edfb;
 }
-.page-calling {
-  --page: #dff2e6;
-}
 .page-message {
   --page: #ffe27a;
 }
@@ -911,21 +908,6 @@ button.day-row {
   gap: 20px;
   padding-top: max(26px, 56px - env(safe-area-inset-top));
 }
-.lock-sample {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: #6b5220;
-  font-size: min(0.9375rem, 4vw);
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
 .lock .hello .photo {
   width: min(5.75rem, 23.6cqi);
   height: min(5.75rem, 23.6cqi);
@@ -1054,42 +1036,7 @@ button.day-row {
   line-height: 1.25;
 }
 
-/* ---------- Calling, and a message to show someone ---------- */
-
-.page-calling .page-body {
-  gap: 10px;
-  align-items: center;
-  text-align: center;
-}
-.page-calling .page-face {
-  flex-basis: 13.75rem;
-  margin-top: 70px;
-}
-.calling-word {
-  font-size: 1.625rem;
-  line-height: 1.24;
-  color: #1f5c38;
-}
-.page-calling .page-body > * {
-  max-width: 100%;
-}
-.page .calling-name {
-  font-size: min(3.25rem, 14cqi);
-  line-height: 1.13;
-  color: #23242b;
-}
-.calling-rel {
-  font-size: 1.75rem;
-  line-height: 1.25;
-}
-.page-calling .aside {
-  margin-top: 6px;
-}
-.calling-stop {
-  margin: auto 0 30px;
-  min-height: 5.75rem;
-  font-size: 1.875rem;
-}
+/* ---------- A message to show someone ---------- */
 
 .page-message .page-body {
   gap: 20px;
@@ -1908,47 +1855,6 @@ button.day-row {
   color: #23242b;
   font-size: 1.25rem;
   line-height: 1.35;
-}
-
-/* ---------- The sample family's own line ---------- */
-
-/* It sits in the space every page leaves at the top. */
-.sample-banner {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 30px;
-  font-size: min(0.9375rem, 4vw);
-  font-weight: 700;
-  color: #6b5220;
-}
-.sample-banner > :is(span:first-child, button) {
-  white-space: nowrap;
-}
-.sample-banner button {
-  min-height: 44px;
-  margin: -7px 0;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.device-screen:has(.page-night, .is-urgent) .sample-banner {
-  color: #fff;
-}
-.sample-banner + .device-content .page-body {
-  padding-top: 14px;
-}
-.sample-banner + .device-content .hub .page-body {
-  padding-top: 26px;
 }
 
 /* ---------- Very large text ---------- */

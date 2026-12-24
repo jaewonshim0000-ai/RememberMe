@@ -5,7 +5,7 @@ describe('parseRoute', () => {
   it('parses locked help routes', () => {
     expect(parseRoute('/help').name).toBe('help');
     expect(parseRoute('/help/family')).toMatchObject({ name: 'locked-tile', tile: 'family' });
-    expect(parseRoute('/help/call').name).toBe('locked-call');
+    expect(parseRoute('/help/call').name).toBe('not-found');
     expect(parseRoute('/help/nope').name).toBe('not-found');
   });
 
@@ -55,7 +55,6 @@ describe('resolveRoute while locked', () => {
     '/home/places',
     '/family',
     '/family/contact-maya',
-    '/call/contact-maya',
     '/you',
     '/routine',
     '/routine/routine-go-out',
@@ -87,7 +86,7 @@ describe('resolveRoute while locked', () => {
   });
 
   it('allows the keypad and the limited help views', () => {
-    for (const path of ['/lock', '/help', '/help/home', '/help/family', '/help/you', '/help/routine', '/help/call']) {
+    for (const path of ['/lock', '/help', '/help/home', '/help/family', '/help/you', '/help/routine']) {
       const r = resolveRoute(path, false);
       expect(r.route.path).toBe(path);
       expect(r.blockedPrivate).toBe(false);
@@ -104,7 +103,6 @@ describe('resolveRoute while locked', () => {
 describe('resolveRoute while unlocked', () => {
   it('maps limited help views to full views opened from help', () => {
     expect(resolveRoute('/help/family', true).route).toMatchObject({ name: 'family', from: 'help' });
-    expect(resolveRoute('/help/call', true).route).toMatchObject({ name: 'family', from: 'help' });
   });
 
   it('sends the keypad and unknown routes to Today', () => {
@@ -134,10 +132,8 @@ describe('first run routing', () => {
   });
 
   it('sends Welcome and the wizard away once set up', () => {
-    for (const mode of ['real', 'sample'] as const) {
-      expect(resolveRoute('/welcome', false, mode).route.name).toBe('lock');
-      expect(resolveRoute('/start', true, mode).route.name).toBe('today');
-    }
+    expect(resolveRoute('/welcome', false, 'real').route.name).toBe('lock');
+    expect(resolveRoute('/start', true, 'real').route.name).toBe('today');
   });
 });
 

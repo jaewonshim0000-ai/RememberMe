@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aboutThem, apiUrl, AssistantError, checkConnection, MAX_TURNS, recentTurns, sendChat, type ChatTurn } from '../lib/assistant';
 import { defaultAssistant } from '../lib/defaults';
-import { demoAppData } from '../lib/seed';
+import { familyData } from './family';
 
 const NOW = new Date(2026, 10, 16, 15, 5);
 
 describe('what Claude is told', () => {
   it('shares only the date and time unless the Helper turned it on', () => {
-    const data = { ...demoAppData(), assistant: { ...defaultAssistant(), enabled: true, shareAbout: false } };
+    const data = { ...familyData(), assistant: { ...defaultAssistant(), enabled: true, shareAbout: false } };
     const text = aboutThem(data, NOW);
     expect(text).toMatch(/It is now .*November.*16|It is now .*16.*November/);
     expect(text).not.toContain('Peggy');
@@ -15,7 +15,7 @@ describe('what Claude is told', () => {
   });
 
   it('says the time with am or pm and the part of the day, so Claude never mistakes morning for afternoon', () => {
-    const data = demoAppData();
+    const data = familyData();
     const at = (h: number, m = 19) => aboutThem(data, new Date(2026, 10, 16, h, m)).split('\n')[0];
     expect(at(5)).toMatch(/^It is now Monday.*16.*, 5:19 am, in the morning\.$/);
     expect(at(17)).toMatch(/, 5:19 pm, in the afternoon\.$/);
@@ -26,7 +26,7 @@ describe('what Claude is told', () => {
   });
 
   it('gives today’s plan in the same am/pm times', () => {
-    const data = demoAppData();
+    const data = familyData();
     const text = aboutThem({ ...data, assistant: { ...data.assistant, shareAbout: true } }, NOW);
     const plan = text.split('\n').find((l) => l.startsWith("Today's plan:")) ?? '';
     expect(plan).toMatch(/\d{1,2}:\d{2} (am|pm) /);
@@ -34,7 +34,7 @@ describe('what Claude is told', () => {
   });
 
   it('shares names, family, home cue and plans, but never numbers or the address', () => {
-    const data = demoAppData();
+    const data = familyData();
     const text = aboutThem({ ...data, assistant: { ...data.assistant, shareAbout: true } }, NOW);
     expect(text).toContain('Their name: Peggy.');
     expect(text).toContain('Maya (My daughter), the person to call if they need help');

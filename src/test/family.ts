@@ -1,45 +1,58 @@
-import type { AppData, FeelBetter, MoodNote, ToolId, ToolUse, Wellbeing } from './types';
-import { CHAT_IN_BUILD } from './assistant';
-import { defaultAssistant } from './defaults';
+import type { AppData, FeelBetter, MoodNote, ToolId, ToolUse, Wellbeing } from '../lib/types';
+import { CHAT_IN_BUILD } from '../lib/assistant';
+import { defaultAssistant } from '../lib/defaults';
+import type { Backend } from '../lib/db';
+import { hashPin } from '../lib/pin';
+import { writeAll } from '../lib/repo';
 
 /**
- * Fictional sample family. Every person, place, and phone number here is made
- * up. Phone numbers use the UK range reserved for drama (07700 900xxx).
- *
- * The sample family ships as if a trusted helper had already completed setup,
- * so a few fields are approved for the locked view. Any field added later
- * starts with its "Show before unlock" switch off, and "Erase everything"
- * returns to an empty locked preview.
+ * A made-up family, already set up, for the tests. Every person, place and
+ * phone number is invented; the numbers use the UK range kept for drama
+ * (07700 900xxx).
  */
 
-export const DEMO_MEDIA: Record<string, { file: string; mime: string }> = {
-  'demo-peggy': { file: 'peggy.svg', mime: 'image/svg+xml' },
-  'demo-maya': { file: 'maya.svg', mime: 'image/svg+xml' },
-  'demo-sam': { file: 'sam.svg', mime: 'image/svg+xml' },
-  'demo-front-door': { file: 'front-door.svg', mime: 'image/svg+xml' },
-  'demo-kitchen': { file: 'kitchen.svg', mime: 'image/svg+xml' },
-  'demo-jacket': { file: 'jacket.svg', mime: 'image/svg+xml' },
-  'demo-keys': { file: 'keys.svg', mime: 'image/svg+xml' },
-  'demo-bag': { file: 'bag.svg', mime: 'image/svg+xml' },
-  'demo-beach': { file: 'beach.svg', mime: 'image/svg+xml' },
-  'demo-garden': { file: 'garden.svg', mime: 'image/svg+xml' },
-  'demo-piano': { file: 'piano.svg', mime: 'image/svg+xml' },
-  'demo-cat': { file: 'cat.svg', mime: 'image/svg+xml' },
-  'demo-peggy-voice': { file: 'peggy-voice.wav', mime: 'audio/wav' },
-  'demo-maya-hello': { file: 'maya-hello.wav', mime: 'audio/wav' },
-  'demo-memory-beach': { file: 'memory-beach.wav', mime: 'audio/wav' },
-  'demo-step-keys': { file: 'step-keys.wav', mime: 'audio/wav' },
-  'demo-record-player': { file: 'record-player.svg', mime: 'image/svg+xml' },
-  'demo-maya-message': { file: 'maya-message.wav', mime: 'audio/wav' },
-  'demo-sam-message': { file: 'sam-message.wav', mime: 'audio/wav' },
-  'demo-song-waltz': { file: 'song-waltz.wav', mime: 'audio/wav' },
-  'demo-song-lullaby': { file: 'song-lullaby.wav', mime: 'audio/wav' },
+/** The family's photos and recordings, by id. */
+export const FAMILY_MEDIA: Record<string, string> = {
+  'demo-peggy': 'image/svg+xml',
+  'demo-maya': 'image/svg+xml',
+  'demo-sam': 'image/svg+xml',
+  'demo-front-door': 'image/svg+xml',
+  'demo-kitchen': 'image/svg+xml',
+  'demo-jacket': 'image/svg+xml',
+  'demo-keys': 'image/svg+xml',
+  'demo-bag': 'image/svg+xml',
+  'demo-beach': 'image/svg+xml',
+  'demo-garden': 'image/svg+xml',
+  'demo-piano': 'image/svg+xml',
+  'demo-cat': 'image/svg+xml',
+  'demo-peggy-voice': 'audio/wav',
+  'demo-maya-hello': 'audio/wav',
+  'demo-memory-beach': 'audio/wav',
+  'demo-step-keys': 'audio/wav',
+  'demo-record-player': 'image/svg+xml',
+  'demo-maya-message': 'audio/wav',
+  'demo-sam-message': 'audio/wav',
+  'demo-song-waltz': 'audio/wav',
+  'demo-song-lullaby': 'audio/wav',
 };
 
-/** The sample family's PIN. Shown on the keypad in sample mode only. */
-export const SAMPLE_PIN = '2580';
+/** What opens RememberMe, and the helper's pages. */
+export const FAMILY_PIN = '2580';
+export const HELPER_PIN = '246810';
 
-export function demoAppData(): AppData {
+/** A phone that Peggy's family has set up, with something small for each photo and recording. */
+export async function seedFamily(backend: Backend, media = Object.keys(FAMILY_MEDIA)): Promise<AppData> {
+  for (const id of media) {
+    const mime = FAMILY_MEDIA[id];
+    await backend.putMedia({ id, blob: new Blob([`bytes of ${id}`], { type: mime }), mime, createdAt: 7 });
+  }
+  const [personPin, helperPin] = await Promise.all([hashPin(FAMILY_PIN), hashPin(HELPER_PIN)]);
+  const data = { ...familyData(), security: { personPin, helperPin, lockEnabled: true, lockHelp: true } };
+  await writeAll(backend, data);
+  return data;
+}
+
+export function familyData(): AppData {
   return {
     profile: {
       preferredName: 'Peggy',
@@ -278,7 +291,7 @@ export function demoAppData(): AppData {
         order: 3,
       },
     ],
-    // Both tunes are original music-box melodies written for this demo.
+    // Both tunes are original music-box melodies .
     songs: [
       {
         id: 'song-waltz',
@@ -299,7 +312,7 @@ export function demoAppData(): AppData {
         audio: { id: 'demo-song-lullaby', transcript: 'A soft, slow lullaby melody played on a music box.' },
         moods: ['calm'],
         people: ['contact-maya', 'contact-sam'],
-        // Written for this sample family.
+        // Written for these tests.
         words:
           'Hush now, my darlings, the day is all done,\nThe sea has gone quiet, and down goes the sun.\nThe gulls are all sleeping, the boats are all in,\nSo close your eyes softly, let dreaming begin.',
         order: 1,
@@ -325,17 +338,17 @@ export function demoAppData(): AppData {
       note: false,
       helpCard: { message: '', name: true, contact: true, address: false },
     },
-    prefs: { textSize: 'standard', readAloud: true, callMode: 'demo', backgroundMusic: true, gameCards: 6 },
-    // seedSample replaces personPin with a hash of SAMPLE_PIN.
+    prefs: { textSize: 'standard', readAloud: true, backgroundMusic: true, gameCards: 6 },
+    // seedFamily adds the PINs.
     security: { personPin: null, helperPin: null, lockEnabled: true, lockHelp: true },
-    setup: { mode: 'sample', wizardStep: null, lastBackupAt: null },
-    wellbeing: sampleWellbeing(Date.now()),
+    setup: { mode: 'real', wizardStep: null, lastBackupAt: null },
+    wellbeing: familyWellbeing(Date.now()),
     // Works with `npm run server` on the same computer, which needs no address or code.
     assistant: { ...defaultAssistant(), enabled: true, shareAbout: true },
   };
 }
 
-/** A small, repeatable pseudo-random sequence, so the sample history looks the same each time. */
+/** A small, repeatable pseudo-random sequence, so the history looks the same each time. */
 function sequence(seed: number): () => number {
   let x = seed;
   return () => {
@@ -345,11 +358,11 @@ function sequence(seed: number): () => number {
 }
 
 /**
- * Eight weeks of made-up "What helps" history for the sample family: music and
+ * Eight weeks of made-up "What helps" history for this family: music and
  * Maya's voice message help most, late afternoons are harder, and the game
  * starts helping in the last fortnight.
  */
-export function sampleWellbeing(now: number): Wellbeing {
+export function familyWellbeing(now: number): Wellbeing {
   const rand = sequence(20261116);
   const day = 24 * 60 * 60 * 1000;
   const uses: ToolUse[] = [];
@@ -379,12 +392,12 @@ export function sampleWellbeing(now: number): Wellbeing {
         [['memories'], 2],
         [['routine'], 1],
         [['game'], recent ? 3 : 0.3],
-        // Store builds have no Have a chat, so their sample history never mentions it.
+        // Store builds have no Have a chat, so their history never mentions it.
         [['chat'], CHAT_IN_BUILD ? (recent ? 2 : 0.5) : 0],
         [[], 2],
       ]);
       tools.forEach((tool, i) => uses.push({ at: at - (12 - i * 4) * 60_000, tool }));
-      wins.push({ id: `sample-win-${d}-${m}`, at, tools });
+      wins.push({ id: `win-${d}-${m}`, at, tools });
     }
   }
   const noteAt = (daysAgo: number, hour: number) => {
@@ -393,11 +406,11 @@ export function sampleWellbeing(now: number): Wellbeing {
     return t.getTime();
   };
   const moodNotes: MoodNote[] = [
-    { id: 'sample-mood-1', at: noteAt(12, 17), note: 'Asked twice where Maya was and seemed anxious. Settled after talking about the garden and hearing that Maya visits on Sunday.', checkIn: false },
-    { id: 'sample-mood-2', at: noteAt(9, 11), note: 'Cheerful. Talked happily about dancing to The Riverside Waltz and asked to hear it.', checkIn: false },
-    { id: 'sample-mood-3', at: noteAt(6, 18), note: 'Said her hip hurt after getting up from the chair. The companion suggested calling Maya.', checkIn: true },
-    { id: 'sample-mood-4', at: noteAt(3, 16), note: 'A little muddled about the time of day but calm. Enjoyed remembering the beach at Whitby.', checkIn: false },
-    { id: 'sample-mood-5', at: noteAt(1, 10), note: 'Relaxed and chatty. Mentioned looking forward to Sam calling.', checkIn: false },
+    { id: 'mood-1', at: noteAt(12, 17), note: 'Asked twice where Maya was and seemed anxious. Settled after talking about the garden and hearing that Maya visits on Sunday.', checkIn: false },
+    { id: 'mood-2', at: noteAt(9, 11), note: 'Cheerful. Talked happily about dancing to The Riverside Waltz and asked to hear it.', checkIn: false },
+    { id: 'mood-3', at: noteAt(6, 18), note: 'Said her hip hurt after getting up from the chair. The companion suggested calling Maya.', checkIn: true },
+    { id: 'mood-4', at: noteAt(3, 16), note: 'A little muddled about the time of day but calm. Enjoyed remembering the beach at Whitby.', checkIn: false },
+    { id: 'mood-5', at: noteAt(1, 10), note: 'Relaxed and chatty. Mentioned looking forward to Sam calling.', checkIn: false },
   ];
   return { uses, wins, moodNotes, summary: null };
 }
