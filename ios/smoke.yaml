@@ -57,3 +57,20 @@ appId: com.familiarplace.app
     timeout: 15000
 - assertNotVisible: ".*couldn't.*"
 - takeScreenshot: 07-message
+# The helper's pages.
+- tapOn: 'Help'
+- tapOn: 'You'
+- extendedWaitUntil:
+    visible: 'For my helper'
+    timeout: 15000
+- tapOn: 'For my helper'
+- extendedWaitUntil:
+    visible: 'What would you like to do\?'
+    timeout: 15000
+- takeScreenshot: 08-helper-overview
+- tapOn: 'Pages'
+- waitForAnimationToEnd
+- takeScreenshot: 09-helper-pages
+- tapOn: 'Settings'
+- waitForAnimationToEnd
+- takeScreenshot: 10-helper-settings
