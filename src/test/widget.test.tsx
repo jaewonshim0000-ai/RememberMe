@@ -74,7 +74,8 @@ describe('the Home Screen button', () => {
     await type(user, HELPER_PIN);
     await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(await screen.findByRole('img', { name: /Who am I/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Say who she is' }));
+    // Tapping the words does the same as tapping the switch.
+    await user.click(screen.getByText('Say who she is'));
     expect(await screen.findByRole('img', { name: /You’re Peggy/ })).toBeInTheDocument();
     await waitFor(() => expect(phone.show).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Peggy' })));
     await user.click(screen.getByRole('switch', { name: 'Say who she is' }));

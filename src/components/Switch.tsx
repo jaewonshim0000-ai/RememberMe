@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
-/** An accessible on/off switch, with what it's for beside it. */
+/** An accessible on/off switch, with what it's for beside it. Tapping the words works too. */
 export function Switch({
   checked,
   onChange,
@@ -20,12 +20,13 @@ export function Switch({
   /** Overrides the visible label for screen readers, e.g. to say which field it controls. */
   accessibleName?: string;
 }) {
+  const id = useId();
   const labelId = useId();
   const descId = useId();
   return (
     <div className={`switch-row${disabled ? ' is-disabled' : ''}`}>
       {lead}
-      <div className="switch-text">
+      <label htmlFor={id} className="switch-text">
         <span id={labelId} className="switch-label">
           {label}
         </span>
@@ -34,8 +35,9 @@ export function Switch({
             {description}
           </span>
         ) : null}
-      </div>
+      </label>
       <button
+        id={id}
         type="button"
         role="switch"
         aria-checked={checked}
