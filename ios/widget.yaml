@@ -1,48 +1,17 @@
 # Puts the widget on the simulator's Home Screen, to see it and to try a tap.
-# Runs after smoke.yaml, which sets the app up for Peggy. The widget gallery is
-# Apple's and changes, so a problem here leaves pictures but doesn't fail the check.
+# Runs after smoke.yaml, which sets the app up for Peggy. The menu is Apple's
+# and may change, so a problem here leaves pictures but doesn't fail the check.
 appId: com.familiarplace.app
 ---
 - pressKey: Home
 - waitForAnimationToEnd
-# What holding the app's icon offers.
+# Holding the app's icon offers its widget: the app itself, small, then wide.
 - longPressOn: 'RememberMe'
 - waitForAnimationToEnd
 - takeScreenshot: 20-icon-menu
-- pressKey: Home
-- waitForAnimationToEnd
-- longPressOn:
-    point: 50%,62%
-- waitForAnimationToEnd
-- takeScreenshot: 20-wobble
-# A second tap would close the menu again, so none of these are retried.
 - tapOn:
-    text: 'Edit'
+    point: 46%,32%
     retryTapIfNoChange: false
-- waitForAnimationToEnd
-- takeScreenshot: 20-edit-menu
-- tapOn:
-    text: 'Add Widget'
-    retryTapIfNoChange: false
-- waitForAnimationToEnd
-- takeScreenshot: 21-gallery
-- tapOn:
-    text: 'Search Widgets'
-    retryTapIfNoChange: false
-- inputText: 'RememberMe'
-- waitForAnimationToEnd
-- takeScreenshot: 21-search
-- tapOn:
-    text: 'RememberMe'
-    index: 0
-    retryTapIfNoChange: false
-- waitForAnimationToEnd
-- takeScreenshot: 22-first-size
-- tapOn:
-    text: '.*Add Widget.*'
-    retryTapIfNoChange: false
-- waitForAnimationToEnd
-- pressKey: Home
 - waitForAnimationToEnd
 - takeScreenshot: 23-widget
 - tapOn: '.*Tap for help.*'

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { House, Plus } from 'lucide-react';
+import { House, Plus, RectangleHorizontal } from 'lucide-react';
 import { Big } from '../../components/Page';
 import { Photo } from '../../components/Photo';
 import { Switch } from '../../components/Switch';
@@ -67,17 +67,16 @@ export function SetupWidget() {
           <Card>
             <h2>Put it on the Home Screen</h2>
             <ol className="h-how">
-              <li>Go to the Home Screen. Press and hold an empty space until the apps wobble.</li>
               <li>
-                Tap <b>Edit</b> at the top, then <b>Add Widget</b>. On an older iPhone, tap <b>+</b>.
+                Go to the Home Screen. Press and hold the <b>RememberMe</b> picture until a menu opens.
               </li>
               <li>
-                Search for <b>RememberMe</b> and tap it.
-              </li>
-              <li>
-                Swipe to the wide one, tap <b>Add Widget</b>, then <b>Done</b>.
+                At the top of the menu, tap the wide shape <RectangleHorizontal size={26} strokeWidth={2.4} role="img" aria-label="a wide rectangle" />. The picture turns into the button.
               </li>
             </ol>
+            <p className="h-sub">
+              No shapes there? The iPhone’s software is older. Press and hold an empty space, tap <b>+</b>, then search for <b>RememberMe</b>.
+            </p>
           </Card>
           <Card>
             <h2>And on the lock screen</h2>

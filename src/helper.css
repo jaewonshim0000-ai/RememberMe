@@ -978,6 +978,10 @@
 
 /* ---------- The Home Screen button ---------- */
 
+.h-how svg {
+  vertical-align: -0.35em;
+  color: #1f548f;
+}
 .h-widget {
   display: flex;
   align-items: center;
