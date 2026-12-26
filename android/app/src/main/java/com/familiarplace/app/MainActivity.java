@@ -1,5 +1,6 @@
 package com.familiarplace.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -12,6 +13,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LockHelpPlugin.class);
         registerPlugin(RemindersPlugin.class);
         registerPlugin(CallsPlugin.class);
+        registerPlugin(HelpWidgetPlugin.class);
+        // Rebuilt after Android cleared it away: the widget tap that first opened it is old news.
+        if (savedInstanceState != null && HelpWidget.HELP.equals(getIntent().getAction())) getIntent().setAction(Intent.ACTION_MAIN);
         super.onCreate(savedInstanceState);
         backGoesBackAPage(this, () -> moveTaskToBack(true));
         // Make sure "Tap for help" is on the lock screen whenever it should be.

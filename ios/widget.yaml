@@ -1,0 +1,30 @@
+# Puts the widget on the simulator's Home Screen, to see it and to try a tap.
+# Runs after smoke.yaml, which sets the app up for Peggy. The widget gallery is
+# Apple's and changes, so a problem here leaves pictures but doesn't fail the check.
+appId: com.familiarplace.app
+---
+- pressKey: Home
+- waitForAnimationToEnd
+- longPressOn:
+    point: 50%,62%
+- tapOn: 'Edit'
+- takeScreenshot: 20-home-edit
+- tapOn: 'Add Widget'
+- waitForAnimationToEnd
+- tapOn: 'Search Widgets'
+- inputText: 'RememberMe'
+- waitForAnimationToEnd
+- takeScreenshot: 21-gallery
+- tapOn: 'RememberMe'
+- waitForAnimationToEnd
+- takeScreenshot: 22-first-size
+- tapOn: '.*Add Widget.*'
+- waitForAnimationToEnd
+- tapOn: 'Done'
+- waitForAnimationToEnd
+- takeScreenshot: 23-widget
+- tapOn: '.*Tap for help.*'
+- extendedWaitUntil:
+    visible: 'You.re Peggy'
+    timeout: 20000
+- takeScreenshot: 24-after-tap

@@ -5,4 +5,9 @@
     <string name="package_name">com.familiarplace.app</string>
     <string name="custom_url_scheme">com.familiarplace.app</string>
     <string name="lock_watch_description">When someone types the wrong PIN 4 times in a row on this phone\'s lock screen, RememberMe opens its help screen over the lock screen. RememberMe never sees what was typed.</string>
+    <string name="widget_name">Who am I?</string>
+    <string name="widget_about">Says who you are, and opens help with one tap.</string>
+    <string name="widget_who">Who am I?</string>
+    <string name="widget_you">You\'re %1$s</string>
+    <string name="widget_help">Tap for help</string>
 </resources>

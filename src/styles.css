@@ -948,7 +948,8 @@ select.input {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 14px;
+  /* Clear of the phone's camera, clock and home line, where taps never reach the page. */
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   background: rgba(35, 36, 43, 0.55);
 }
 
@@ -984,7 +985,8 @@ select.input {
 }
 
 .modal-full {
-  padding: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: var(--surface);
 }
 
 .modal-full .modal {
@@ -1000,32 +1002,29 @@ select.input {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px 8px 14px;
+  justify-content: center;
+  padding: 10px 14px;
   background: var(--ink);
   color: #fff;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
-.preview-banner > span {
-  flex: 1;
+.preview-foot {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-top: 1px solid #ddd6ca;
+  background: var(--surface);
 }
-
-.preview-close {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: none;
-  background: #fff;
-  color: var(--ink);
-  font-weight: 700;
-  cursor: pointer;
+.preview-foot .big {
+  min-height: 4rem;
+  background: #1f548f;
+  font-size: 1.3125rem;
 }
 
 .preview-frame {
+  /* Pages colour in the strip above themselves, which here is the title bar. */
+  overflow: clip;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -1058,9 +1057,19 @@ select.input {
 }
 
 .choose-pin-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
+}
+
+.choose-pin-step.is-again {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #dff2e6;
+  color: #1f5c38;
 }
 
 .link-button {

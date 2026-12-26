@@ -9,7 +9,7 @@ import { newId } from '../../lib/defaults';
 import { useStore } from '../../lib/store';
 import type { Contact, Memory } from '../../lib/types';
 import { listWords } from '../../lib/who';
-import { EditPage, HelperPage, Lead, More, moved, RemoveButton, ThingList, useDraft, useSaver, useWho, type Thing } from './common';
+import { EditPage, HelperPage, Lead, More, moved, NothingYet, RemoveButton, ThingList, useDraft, useSaver, useWho, type Thing } from './common';
 
 const MEMORIES = { words: 'Memories', path: '/setup/memories' };
 
@@ -47,7 +47,12 @@ export function SetupMemories() {
         }))}
         onMove={(index, delta) => void run(({ memories }) => ({ memories: moved(memories, index, delta).map((m, order) => ({ ...m, order })) }))}
       />
-      <Big icon={Plus} className="is-last" onClick={() => navigate('/setup/memories/new')}>
+      {data.memories.length ? null : (
+        <NothingYet icon={Image} shade="yellow">
+          Start with one {who.they} {who.verb('talk', 'talks')} about: a wedding, a holiday, a pet. You can add a few words, or a voice, to each.
+        </NothingYet>
+      )}
+      <Big icon={Plus} className={data.memories.length ? 'is-last' : undefined} onClick={() => navigate('/setup/memories/new')}>
         Add a photo
       </Big>
     </HelperPage>

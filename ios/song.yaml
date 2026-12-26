@@ -1,0 +1,66 @@
+# Adds a song from YouTube and plays it. Runs after smoke.yaml. It needs YouTube
+# to answer, so a problem here leaves pictures but doesn't fail the check.
+appId: com.familiarplace.app
+---
+- stopApp
+- launchApp:
+    stopApp: false
+    clearState: false
+- extendedWaitUntil:
+    visible: 'I need help'
+    timeout: 30000
+- repeat:
+    times: 1
+    commands:
+      - tapOn: '2'
+      - tapOn: '5'
+      - tapOn: '8'
+      - tapOn: '0'
+- extendedWaitUntil:
+    visible: '.*, Peggy'
+    timeout: 15000
+- tapOn: 'Help'
+- tapOn: 'You'
+- tapOn: 'For my helper'
+- extendedWaitUntil:
+    visible: 'Helper PIN'
+    timeout: 15000
+- tapOn: '2'
+- tapOn: '5'
+- tapOn: '4'
+- tapOn: '7'
+- tapOn: '8'
+- tapOn: '9'
+- tapOn: 'Open'
+- extendedWaitUntil:
+    visible: 'Getting started'
+    timeout: 15000
+- takeScreenshot: 30-getting-started
+- tapOn: 'A song they love'
+- tapOn: 'Paste a YouTube link'
+- inputText: 'youtu.be/jNQXAC9IVRw'
+- extendedWaitUntil:
+    visible: 'Play it here'
+    timeout: 20000
+- takeScreenshot: 31-song-added
+- tapOn: 'Add a song'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'From YouTube.*'
+    timeout: 15000
+- tapOn: '.*Peggy.s pages'
+- tapOn: 'Overview'
+- tapOn: 'Back to Peggy'
+- tapOn: 'Enjoy'
+- tapOn: 'Music'
+- tapOn: 'Play'
+- extendedWaitUntil:
+    visible: 'Stop the music'
+    timeout: 15000
+- takeScreenshot: 32-song-starting
+- extendedWaitUntil:
+    notVisible: 'Never shown: this only waits'
+    timeout: 1000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 33-song-playing

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { AudioField, ListField, PhotoField, TextField } from '../../components/fields';
 import { Big } from '../../components/Page';
@@ -11,7 +11,7 @@ import { useStore } from '../../lib/store';
 import type { AppData, Contact } from '../../lib/types';
 import { sentence } from '../../lib/who';
 import { sortContacts } from '../companion/FamilyViews';
-import { EditPage, HelperPage, Lead, More, RemoveButton, ThingList, useDraft, useWho, type Thing } from './common';
+import { EditPage, HelperPage, Lead, More, NothingYet, RemoveButton, ThingList, useDraft, useWho, type Thing } from './common';
 
 /** "Daughter" for "My daughter". */
 const whoTheyAre = (relationship: string) => sentence(relationship.trim().replace(/^my\s+/i, ''));
@@ -51,7 +51,12 @@ export function SetupFamily() {
           path: `/setup/family/${c.id}`,
         }))}
       />
-      <Big icon={Plus} className="is-last" onClick={() => navigate('/setup/family/new')}>
+      {people.length ? null : (
+        <NothingYet icon={Users} shade="orange">
+          Start with whoever {who.they} {who.verb('ring', 'rings')} most. A name and a phone number are enough. A photo and a message in their voice can come later.
+        </NothingYet>
+      )}
+      <Big icon={Plus} className={people.length ? 'is-last' : undefined} onClick={() => navigate('/setup/family/new')}>
         Add a person
       </Big>
     </HelperPage>

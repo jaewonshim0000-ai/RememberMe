@@ -15,8 +15,10 @@ import { useStore } from '../../lib/store';
 import type { AppData } from '../../lib/types';
 import { useNow } from '../../lib/useNow';
 import { listWords, sentence } from '../../lib/who';
+import { useWidgetAdded } from '../../lib/widget';
 import { sortContacts } from '../companion/FamilyViews';
 import { useOneTapCalls } from './CallPermission';
+import { GettingStarted, startList, stillStarting } from './GettingStarted';
 import { Choices, EditPage, HelperPage, Lead, Row, SavedLine, useDraft, useWho, type Shade } from './common';
 import { SaveBackupDialog } from './SaveBackupDialog';
 import { TOUR } from './Tour';
@@ -49,6 +51,8 @@ export function SetupOverview() {
   const [saving, setSaving] = useState(false);
   const last = data.setup.lastBackupAt;
   const idea = ideasFor(data, now, remindersAvailable())[0];
+  const starts = startList(data, useWidgetAdded());
+  const starting = stillStarting(data, starts);
 
   const todo =
     calls.allowed === false && data.contacts.some((c) => c.phone.trim())
@@ -60,7 +64,9 @@ export function SetupOverview() {
           button: 'Allow one-tap calls',
           act: calls.ask,
         }
-      : backupDue(data, now.getTime())
+      : starting
+        ? null
+        : backupDue(data, now.getTime())
         ? {
             title: 'Save a backup',
             sub: last === null ? 'Everything is on this phone only.' : `The last one was ${formatMonthDay(new Date(last))}.`,
@@ -103,6 +109,7 @@ export function SetupOverview() {
           <Big onClick={todo.act}>{todo.button}</Big>
         </section>
       ) : null}
+      {starting ? <GettingStarted list={starts} /> : null}
       <h2 className="is-small">What would you like to do?</h2>
       <div className="h-jobs">
         {jobs.map(({ Icon, shade, label, path }) => (

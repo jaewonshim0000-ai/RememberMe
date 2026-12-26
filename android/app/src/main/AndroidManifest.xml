@@ -51,6 +51,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- The big button for the Home Screen: who they are, and one tap to help. -->
+        <receiver
+            android:name=".HelpWidget"
+            android:label="@string/widget_name"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/help_widget" />
+        </receiver>
+
         <!-- Shows a reminder when something in the plan starts, and sets the next one. -->
         <receiver
             android:name=".Reminders"

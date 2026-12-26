@@ -26,6 +26,7 @@ import { MusicView } from './screens/companion/MusicView';
 import { SetupNote, SetupOverview, SetupPages } from './screens/setup/SetupOverview';
 import { SetupAbout, SetupIntro, SetupName, SetupNeeds, SetupVoice } from './screens/setup/SetupYou';
 import { SetupStory } from './screens/setup/SetupStory';
+import { SetupWidget } from './screens/setup/SetupWidget';
 import { SetupAddress, SetupDoor, SetupHome, SetupSpace } from './screens/setup/SetupHome';
 import { SetupContact, SetupFamily } from './screens/setup/SetupFamily';
 import { SetupDay, SetupNight, SetupPlanEdit, SetupReminder, SetupRoutineEdit } from './screens/setup/SetupRoutine';
@@ -48,6 +49,7 @@ import { ChatView } from './screens/companion/ChatView';
 import { Better, BreatheView, Enjoy, PlayView, SayingsView } from './screens/companion/PlayViews';
 import { noteUse } from './lib/activity';
 import { helpedBefore, toolForRoute, TOOL_LABELS } from './lib/wellbeing';
+import { useWidgetSync } from './lib/widget';
 
 export function App({ backend }: { backend?: Backend }) {
   return (
@@ -108,6 +110,7 @@ function Shell() {
   const { route } = useNav();
   useLockHelpSync();
   useReminderSync();
+  useWidgetSync();
   useToolLog();
 
   useEffect(() => {
@@ -250,7 +253,7 @@ function Screens() {
       return <PhotoShow />;
     case 'music':
     case 'song':
-      return <MusicView key={route.id} />;
+      return <MusicView key={`${route.id} ${route.play}`} />;
     case 'play':
       return <PlayView />;
     case 'game':
@@ -347,6 +350,8 @@ function SetupScreens() {
       return <SetupSettings />;
     case 'opening':
       return <SetupOpening />;
+    case 'widget':
+      return <SetupWidget />;
     case 'iphone':
       return <SetupIphone />;
     case 'privacy':

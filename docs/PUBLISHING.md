@@ -14,7 +14,7 @@ Both store builds leave out Have a chat. See [below](#have-a-chat-isnt-in-the-st
 ## Before either store
 
 - [x] Fill in the name and contact address in [PRIVACY.md](../PRIVACY.md), and the same address under Support in the [README](../README.md). Both must be on the `main` branch: the app links to the policy there (`PRIVACY_POLICY_URL` in `src/screens/setup/SetupSettings.tsx`), and the stores ask for both addresses. If the repository is renamed or made private, host the policy somewhere public and update that address.
-- [x] Decide the app's ID: `com.familiarplace.app`. It can never change once a build is uploaded. To change it before that, edit `appId` in `capacitor.config.ts`, `applicationId` in `android/app/build.gradle`, `PRODUCT_BUNDLE_IDENTIFIER` (twice) in `ios/App/App.xcodeproj/project.pbxproj`, and `appId` in `ios/smoke.yaml`.
+- [x] Decide the app's ID: `com.familiarplace.app`. It can never change once a build is uploaded. To change it before that, edit `appId` in `capacitor.config.ts`, `applicationId` in `android/app/build.gradle`, `PRODUCT_BUNDLE_IDENTIFIER` (four times) in `ios/App/App.xcodeproj/project.pbxproj`, the group in `ios/App/HelpWidget.entitlements` and `ios/App/App/HelpWidgetStore.swift`, and `appId` in `ios/smoke.yaml`.
 - [ ] Try it on a real phone: "Check on a real phone" in DEVELOPING.md, without the chat step.
 
 ## App Store
@@ -40,7 +40,7 @@ On GitHub: Actions → **iPhone app** → **Run workflow**, on `main`. It runs t
 
 Add the four secrets before starting a run: GitHub reads them when it starts. If a run fails with "not acquired by Runner", no Mac was free, so choose **Re-run failed jobs**.
 
-Every push to `main` or `gentler-days` does the same without the last step, and leaves screenshots of the real iPhone app on the run's page. Build numbers go up by themselves. For a new version, raise `MARKETING_VERSION` (twice) in `project.pbxproj`.
+Every push to `main` or `gentler-days` does the same without the last step, and leaves screenshots of the real iPhone app on the run's page. Build numbers go up by themselves. For a new version, raise `MARKETING_VERSION` (four times: the app and its widget must match) in `project.pbxproj`.
 
 The job uses Xcode 26. From April 2027 Apple needs Xcode 27: change both `runs-on: macos-26` lines to the GitHub image that has it.
 
@@ -69,7 +69,7 @@ These are filled in on the 1.0 draft, with build 9. A newer build has to be chos
 
 **Notes for the reviewer**
 
-> No account is needed. Tap "Set up for someone", then enter: helper PIN 254789 (twice), name Peggy, and the 4 numbers 2580 (twice). Every other step can be skipped. At the end, "Show me around" gives a short tour of the helper's pages. To return to them later, go to Today → You → For my helper and type the helper PIN. Everything is stored on the phone. RememberMe makes no medical claims and doesn't diagnose or treat anything.
+> No account is needed. Tap "Set up for someone", type the name Peggy and tap Next, tap "Skip for now" twice, type the 4 numbers 2580 (twice), tap Next, and type the helper PIN 254789 (twice). At the end, "Show me around" gives a short tour of the helper's pages. To return to them later, go to Today → You → For my helper and type the helper PIN. Everything a family adds is stored on the phone. Songs can be added from a YouTube link: they play in YouTube's own player, always in view. The widget says who the person is, only if the helper allows it, and opens help. RememberMe makes no medical claims and doesn't diagnose or treat anything.
 
 ### What the iPhone app doesn't have
 
@@ -157,16 +157,18 @@ Apple already searches the name and subtitle, so their words aren't repeated her
 > • Step-by-step help with everyday things, such as getting ready to go out
 > • Family, with photos, voice messages and a Call button
 > • Memories, music, and gentle things to do, with no scores and no timers
+> • A widget that says who they are, and opens help with one tap
 > • "I need…" pictures to show someone nearby
 > • "Where is my…?" to find everyday things
 >
 > FOR HELPERS
 > • Set up in six short steps, with a look round if you're new to it
+> • Add their favourite songs from a YouTube link, a file, or your own voice
 > • See what helps them feel better, and when
 > • Encrypted backups in one file
 >
 > PRIVATE
-> Everything stays on the phone. No account, no ads and no tracking.
+> What you add stays on the phone. No account and no tracking. Songs you add from YouTube play from YouTube, which may show adverts.
 >
 > RememberMe makes no medical claims. It doesn't diagnose or treat anything.
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Eye } from 'lucide-react';
+import { Eye, House, Phone, UserRound } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { PhotoField, TextField } from '../../components/fields';
@@ -26,27 +26,32 @@ interface StepProps {
   /** Where they are, what went wrong, and the way back. */
   frame: Omit<FrameProps, 'title' | 'children'>;
   onNext: Next;
-  last: boolean;
 }
 
 /**
- * The six-step first run. The current step is saved in setup.wizardStep, and
- * each step saves on Next or Skip, so closing the app resumes where it was.
+ * About them first, the helper's own PIN last. Without numbers, there's nothing
+ * to choose about what shows without them, so that step goes.
+ */
+const stepsWith = (lockOn: boolean) => [AboutStep, ContactStep, HomeStep, NumbersStep, ...(lockOn ? [ShowsStep] : []), HelperPinStep];
+
+/**
+ * The first run. The current step is saved in setup.wizardStep, and each step
+ * saves on Next or Skip, so closing the app resumes where it was.
  */
 export function SetupWizard() {
   const { data, save } = useStore();
   const { restart, navigate } = useNav();
   const [problem, setProblem] = useState<string | null>(null);
-  const step = data.setup.wizardStep ?? 1;
-  // Without numbers, there's nothing to choose about what shows without them.
-  const total = data.security.lockEnabled ? 6 : 5;
+  const steps = stepsWith(data.security.lockEnabled);
+  const total = steps.length;
+  const step = Math.min(data.setup.wizardStep ?? 1, total);
 
   const go = async (target: number, changes: Partial<AppData> = {}) => {
     setProblem(null);
     // A step that turns the lock off shortens the wizard.
     const lockOn = (changes.security ?? data.security).lockEnabled;
     try {
-      if (target > (lockOn ? 6 : 5)) {
+      if (target > stepsWith(lockOn).length) {
         await save({ ...changes, setup: { ...data.setup, mode: 'real', wizardStep: null } });
         void persistStorage();
         restart({ helper: '/setup/done' });
@@ -61,14 +66,9 @@ export function SetupWizard() {
   const props: StepProps = {
     frame: { step, total, problem, onBack: () => (step > 1 ? void go(step - 1) : navigate('/welcome')) },
     onNext: (changes) => go(step + 1, changes),
-    last: step === total,
   };
-  if (step === 1) return <HelperPinStep {...props} />;
-  if (step === 2) return <AboutStep {...props} />;
-  if (step === 3) return <NumbersStep {...props} />;
-  if (step === 4) return <HomeStep {...props} />;
-  if (step === 5) return <ContactStep {...props} />;
-  return <ShowsStep {...props} />;
+  const Step = steps[step - 1];
+  return <Step {...props} />;
 }
 
 interface FrameProps {
@@ -129,10 +129,25 @@ function Frame({ step, total, problem, onBack, title, sub, next, missing, skip, 
   );
 }
 
+/** What this step puts on their phone, as they'll see it. Changes with each letter typed. */
+function OnTheirPhone({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="h-live" aria-hidden>
+      <p>On {name}’s phone</p>
+      {children}
+    </div>
+  );
+}
+
 function HelperPinStep({ frame, onNext }: StepProps) {
   const { data } = useStore();
+  const who = useWho();
   return (
-    <Frame {...frame} title="First, choose your helper PIN" sub="Only people who know it can change what’s on this phone. Keep it somewhere safe.">
+    <Frame
+      {...frame}
+      title="Last, choose your own PIN"
+      sub={`These ${HELPER_PIN_LENGTH} numbers are yours, not ${who.name}’s. They open the pages where you change things. Write them down, because nobody can look them up for you.`}
+    >
       <ChoosePin length={HELPER_PIN_LENGTH} onChosen={async (pin) => onNext({ security: { ...data.security, helperPin: await hashPin(pin) } })} />
     </Frame>
   );
@@ -169,6 +184,14 @@ function AboutStep({ frame, onNext }: StepProps) {
         onChange={(photo) => setDraft({ ...draft, photo })}
       />
       <PronounField value={draft.pronoun} onChange={(pronoun) => setDraft({ ...draft, pronoun })} />
+      {name ? (
+        <OnTheirPhone name={name}>
+          <div className="h-live-row is-you">
+            {draft.photo ? <Photo photo={{ id: draft.photo.id, alt: '' }} kind="person" /> : <UserRound size={34} strokeWidth={2.4} />}
+            <b>You’re {name}</b>
+          </div>
+        </OnTheirPhone>
+      ) : null}
     </Frame>
   );
 }
@@ -180,7 +203,7 @@ function NumbersStep({ frame, onNext }: StepProps) {
     <Frame
       {...frame}
       title={`Choose ${who.name}’s ${PIN_LENGTH} numbers`}
-      sub={`${who.They} ${who.verb('open', 'opens')} RememberMe with them. Pick different ones from the phone’s own.`}
+      sub={`${who.They} ${who.verb('type', 'types')} them to open RememberMe. If ${who.they} ${who.verb('forget', 'forgets')}, help still opens.`}
       skip={{
         label: 'Open without numbers',
         onClick: () => void onNext({ security: { ...data.security, personPin: null, lockEnabled: false } }),
@@ -215,11 +238,19 @@ function HomeStep({ frame, onNext }: StepProps) {
       />
       <TextField label={`How ${who.name} would know it`} placeholder="My front door is blue." value={draft.cue} maxLength={120} onChange={(cue) => setDraft({ ...draft, cue })} />
       <TextField label="Address" hint="Hidden until the app is open." value={draft.address} onChange={(address) => setDraft({ ...draft, address })} />
+      {draft.photo || draft.cue.trim() ? (
+        <OnTheirPhone name={who.name}>
+          <div className="h-live-row is-home">
+            {draft.photo ? <Photo photo={{ id: draft.photo.id, alt: '' }} /> : <House size={34} strokeWidth={2.4} />}
+            <b>{draft.cue.trim() || 'Home'}</b>
+          </div>
+        </OnTheirPhone>
+      ) : null}
     </Frame>
   );
 }
 
-function ContactStep({ frame, onNext, last }: StepProps) {
+function ContactStep({ frame, onNext }: StepProps) {
   const { data } = useStore();
   const who = useWho();
   // Editing the first contact, so going Back and Next never adds a second one.
@@ -233,7 +264,6 @@ function ContactStep({ frame, onNext, last }: StepProps) {
   const [asked, setAsked] = useState(false);
   const name = draft.name.trim();
   const phone = draft.phone.trim();
-  const skipWords = last ? 'Skip and finish' : 'Skip for now';
   const missing = !name && phone ? 'Add a name' : name && !phone ? 'Add a phone number' : null;
 
   const next = () => {
@@ -258,9 +288,9 @@ function ContactStep({ frame, onNext, last }: StepProps) {
     <Frame
       {...frame}
       title={`Who should ${who.name} call if ${who.they} ${who.verb('need', 'needs')} help?`}
-      missing={asked && missing ? `${missing}, or tap ${skipWords}.` : null}
-      next={{ label: last ? 'Finish' : 'Next', onClick: next }}
-      skip={{ label: skipWords, onClick: () => void onNext() }}
+      missing={asked && missing ? `${missing}, or tap Skip for now.` : null}
+      next={{ label: 'Next', onClick: next }}
+      skip={{ label: 'Skip for now', onClick: () => void onNext() }}
     >
       <TextField label="Name" value={draft.name} maxLength={60} onChange={(v) => setDraft({ ...draft, name: v })} />
       <TextField label={`Who they are to ${who.name}`} placeholder="My daughter" value={draft.relationship} maxLength={60} onChange={(relationship) => setDraft({ ...draft, relationship })} />
@@ -274,6 +304,15 @@ function ContactStep({ frame, onNext, last }: StepProps) {
         defaultAlt={name ? `${name} smiling` : 'Someone in the family'}
         onChange={(photo) => setDraft({ ...draft, photo })}
       />
+      {name ? (
+        <OnTheirPhone name={who.name}>
+          <div className="h-live-row is-call">
+            {draft.photo ? <Photo photo={{ id: draft.photo.id, alt: '' }} kind="person" /> : null}
+            <Phone size={30} strokeWidth={2.4} />
+            <b>Call {name}</b>
+          </div>
+        </OnTheirPhone>
+      ) : null}
     </Frame>
   );
 }
@@ -287,9 +326,9 @@ function ShowsStep({ frame, onNext }: StepProps) {
     <Frame
       {...frame}
       problem={problem ?? frame.problem}
-      title={`What shows without ${who.their} numbers?`}
-      sub={`This is what helps when the numbers won’t come. Anyone holding the phone can see it, so decide with ${who.name}.`}
-      next={{ label: 'Finish', onClick: () => void onNext() }}
+      title={`If ${who.name} forgets the numbers`}
+      sub={`Help still opens. Turn on what it can show. Anyone holding the phone could see it, so decide with ${who.name}.`}
+      next={{ label: 'Next', onClick: () => void onNext() }}
     >
       <ShowSwitches run={run} />
       <Button icon={Eye} onClick={() => setPreviewing(true)}>
@@ -333,7 +372,7 @@ export function SetupDone() {
       </div>
       <div className="h-end">
         <Big onClick={() => navigate('/today', { flash: 'setup-done' })}>Give the phone to {who.name}</Big>
-        <Big look="line" onClick={() => navigate('/setup/pages')}>
+        <Big look="line" onClick={() => navigate('/setup')}>
           Add more first
         </Big>
         <button type="button" className="h-link is-plain" onClick={() => navigate(TOUR)}>

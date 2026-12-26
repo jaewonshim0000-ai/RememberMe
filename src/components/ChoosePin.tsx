@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { PinUnavailableError } from '../lib/pin';
 import { PinPad, type PinResult } from './PinPad';
 
@@ -35,7 +36,15 @@ export function ChoosePin({
 
   return (
     <div className="choose-pin">
-      <p className="choose-pin-step">{confirming ? 'Enter the same numbers again.' : `Enter ${length} numbers.`}</p>
+      <p className={`choose-pin-step${confirming ? ' is-again' : ''}`}>
+        {confirming ? (
+          <>
+            <Check size={22} strokeWidth={3} aria-hidden /> Now type them once more.
+          </>
+        ) : (
+          `Type ${length} numbers.`
+        )}
+      </p>
       <PinPad length={length} onSubmit={submit} />
     </div>
   );

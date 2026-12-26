@@ -711,8 +711,99 @@
 .h-foot .h-note {
   text-align: center;
 }
-/* On a shorter phone, choosing a PIN closes up so every key shows without scrolling. */
-@media (max-height: 843px) {
+/* What a step puts on their phone, in the colours it has there. */
+.h-live {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 12px 14px 14px;
+  border-radius: 22px;
+  background: #e4e8ee;
+}
+.h-live > p {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #3d4450;
+}
+.h-live-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  color: #fff;
+  font-size: 1.4375rem;
+  line-height: 1.2;
+}
+.h-live-row b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.h-live-row svg {
+  flex-shrink: 0;
+}
+.first-run .h-live-row .photo {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.h-live-row.is-home .photo {
+  border-radius: 14px;
+}
+.is-you {
+  background: #7a4ba8;
+}
+.is-call {
+  background: #2c7a4b;
+}
+.is-home {
+  background: #2f6db5;
+}
+
+/* What the app does, in three lines, before anything is asked. */
+.h-start {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  text-align: left;
+}
+.h-start li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 14px;
+  align-items: center;
+  counter-increment: step;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  color: #50525c;
+}
+.h-start li::before {
+  content: counter(step);
+  grid-row: span 2;
+  width: 2.5rem;
+  border-radius: 50%;
+  background: #dfe9f5;
+  color: #183e6b;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 2.5rem;
+  text-align: center;
+}
+.h-start b {
+  font-size: 1.25rem;
+  color: #23242b;
+}
+
+/* On a shorter phone, or one that keeps room for its camera, choosing a PIN closes up so every key shows without scrolling. */
+@media (max-height: 940px) {
   .first-run:has(.keypad) .page-body {
     gap: 8px;
     padding-top: max(8px, 16px - env(safe-area-inset-top));
@@ -794,6 +885,138 @@
 .welcome .h-link {
   min-height: 52px;
   font-size: 1.1875rem;
+}
+
+/* ---------- Getting started ---------- */
+
+.h-starting .h-steps {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.h-starting .h-steps div {
+  flex: 1 0 100%;
+}
+.h-starting ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.h-starting li:not(:last-child) {
+  border-bottom: 1px solid #ebe6dd;
+}
+.h-starting :is(li button, li p) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: #23242b;
+  font-size: 1.1875rem;
+  line-height: 1.25;
+  text-align: left;
+}
+.h-starting li p {
+  color: #50525c;
+}
+.h-starting li p svg {
+  color: #1f5c38;
+}
+.h-starting li button {
+  font-weight: 700;
+  cursor: pointer;
+}
+.h-starting :is(li button, li p) > span:not(.h-todo) {
+  flex: 1;
+}
+.h-starting svg {
+  flex-shrink: 0;
+  color: #6d6f79;
+}
+.h-todo {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid #9db4d0;
+  border-radius: 50%;
+}
+/* The one to do next. */
+.h-starting li button.is-next {
+  margin: 6px -8px;
+  width: calc(100% + 16px);
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: #1f548f;
+  color: #fff;
+}
+.h-starting .is-next :is(svg, .h-todo) {
+  color: #fff;
+  border-color: #fff;
+}
+.h-starting > .h-link {
+  margin-bottom: -10px;
+}
+
+.h-nothing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #ddd6ca;
+  border-radius: 22px;
+  background: #fff;
+}
+.h-nothing p {
+  font-size: 1.125rem;
+  line-height: 1.39;
+  color: #50525c;
+}
+
+/* ---------- The Home Screen button ---------- */
+
+.h-widget {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 132px;
+  padding: 16px 20px;
+  border-radius: 28px;
+  background: #1f548f;
+  color: #fff;
+  font-size: 1.25rem;
+}
+.h-widget .photo {
+  flex-shrink: 0;
+  width: 92px;
+  height: 92px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.h-widget svg {
+  flex-shrink: 0;
+}
+.h-widget span {
+  min-width: 0;
+}
+.h-widget b {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.page-helper .field-hint a {
+  color: #1f548f;
+}
+.h-or {
+  text-align: center;
+  font-weight: 700;
+  color: #50525c;
 }
 
 /* ---------- Folds ---------- */

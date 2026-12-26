@@ -3,6 +3,7 @@ import { stopAllPlayback } from '../lib/playback';
 import { resolveRoute, type Route } from '../lib/router';
 import { isOverLock } from '../lib/lockHelp';
 import { verifyPin } from '../lib/pin';
+import { onWidgetTap } from '../lib/widget';
 import {
   helperAttempt,
   helperOpenAt,
@@ -202,8 +203,14 @@ export function NavProvider({ children }: { children: ReactNode }) {
       overLockRef.current = over;
       setOverLock(over);
       restart();
+      // The button on the Home Screen goes straight to who they are, or to help if that's kept private.
+      onWidgetTap(() => {
+        const { setup, approvals } = snapshot();
+        if (setup.mode === 'new') return;
+        apply(sessionRef.current.unlocked || approvals.youName || approvals.youPhoto ? '/help/you' : '/help', 'push', null);
+      });
     });
-  }, [ready, restart]);
+  }, [ready, restart, apply, snapshot]);
 
   // Lock again after RELOCK_AFTER_MS in the background, when the lock is on.
   useEffect(() => {

@@ -48,7 +48,7 @@ Once unlocked, RememberMe becomes a daily companion. Every page is one calm scre
 - **My day** — the whole plan, ticked off as it goes, with guided, step-by-step routines and tomorrow's plan. In the Android and iPhone apps, a Helper can turn on reminders when something in the plan starts.
 - **Family** — photos, names, voice messages and one-tap calls. Each person has a page with a few facts about them, their birthday, photos of them, and when they're next in the plan.
 - **Memories** — favourite photos and the stories behind them. Browse by who is in them, mark the ones they love, and record their own stories about each photo. **Sit and watch them** shows them one after another, slowly. Enjoy shows a different photo each day.
-- **Music** — favourite songs with the memories they bring back. Ask for something calm or something cheerful, or sing along with the words in large letters.
+- **Music** — favourite songs with the memories they bring back, from a YouTube link, a file, or someone's own voice. Ask for something calm or something cheerful, or sing along with the words in large letters.
 - **Home** — the front door, the address and landmarks, plus "Where is my…?" to find everyday things on a photo of the room, and step-by-step help to use them.
 - **You** — who they are, messages from family, and their life story in chapters they can add to in their own voice.
 - **Play** — Photo match, a relaxed pairs game using their own family photos with no timer, no score and no way to lose; old sayings to finish together; and a slow breathing circle for anxious moments.
@@ -61,7 +61,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 
 ## For Helpers
 
-- **Six-step setup** that a family can finish together in one sitting: a helper PIN, their name and photo, their PIN (or none), home, one trusted person, and what may show before unlock. Every step saves as you go.
+- **Six-step setup** that a family can finish together in one sitting: their name and photo, one trusted person, home, their PIN (or none), what may show without it, and a helper PIN. Each step shows what it puts on their phone, and saves as you go. A short list then says what's worth adding next.
 - **Show me around**, an optional look round the Helper's pages, one thing at a time.
 - **Helper setup** behind its own PIN, to add family, memories, music, routines and photos, record voice messages, and see What helps.
 - **Encrypted backups** in one file, to move to a new phone or recover from a lost one.
@@ -84,7 +84,7 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 
 ## Try it
 
-- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Set up for someone*: a helper PIN, a name and four numbers are enough to start, and the rest can be skipped.
+- **On a computer:** `npm install`, then `npm run dev`, and open http://localhost:5173. Choose *Set up for someone*: a name, four numbers and a helper PIN are enough to start, and the rest can be skipped.
 - **On a phone:** open it in the phone's browser over your home Wi-Fi, or install the Android app.
 
 Full instructions for running, testing, building the phone apps and setting up Have a chat are in **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. Publishing them is in **[docs/PUBLISHING.md](docs/PUBLISHING.md)**.

@@ -47,7 +47,7 @@ jobs:
       - name: Build for the simulator
         run: |
           xcodebuild build -quiet -project "$PROJECT" -scheme App -configuration Release \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGN_IDENTITY=-
 
       # After the build, never during it: the Mac is too small for both. Then it waits
       # for the new phone to finish setting itself up, or taps come out as long presses.
@@ -71,6 +71,17 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Release-iphonesimulator/App.app
           tap_through() { maestro/bin/maestro --device "$PHONE" test ios/smoke.yaml; }
           tap_through || { echo 'Trying once more, in case the simulator was still busy'; sleep 30; tap_through; }
+
+      # Mostly for the pictures: these two lean on Apple's Home Screen and on YouTube.
+      - name: Try the widget, and a song from YouTube
+        continue-on-error: true
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
+        run: |
+          failed=0
+          for flow in song widget; do maestro/bin/maestro --device "$PHONE" test "ios/$flow.yaml" || failed=1; done
+          exit $failed
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -99,6 +110,12 @@ jobs:
           xcodebuild archive -quiet -project "$PROJECT" -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          # The real signing keeps the permissions it finds here, and the widget needs one to
+          # read what the app hands it.
+          app=build/App.xcarchive/Products/Applications/App.app
+          find "$app/Frameworks" -maxdepth 1 -name '*.framework' -exec codesign -f -s - {} +
+          codesign -f -s - --entitlements ios/App/HelpWidget.entitlements "$app/PlugIns/HelpWidget.appex"
+          codesign -f -s - --entitlements ios/App/HelpWidget.entitlements "$app"
 
       # Signing happens here, with a certificate Apple keeps, so there is none to look after.
       - name: Sign and send to App Store Connect

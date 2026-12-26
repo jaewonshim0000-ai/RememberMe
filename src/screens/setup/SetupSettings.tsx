@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Archive, Bell, Check, Download, Eye, KeyRound, Smartphone, Type } from 'lucide-react';
+import { Archive, Bell, Check, Download, Eye, KeyRound, LayoutGrid, Smartphone, Type } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ChoosePin } from '../../components/ChoosePin';
 import { ConfirmDialog, Modal } from '../../components/Modal';
@@ -20,6 +20,7 @@ import { formatMonthDay, todayEntries } from '../../lib/schedule';
 import { AUTO_HELP_AFTER, HELPER_PIN_LENGTH, PIN_LENGTH } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import type { Prefs, TextSize } from '../../lib/types';
+import { useWidgetAdded } from '../../lib/widget';
 import { OneTapCallSwitch, useOneTapCalls } from './CallPermission';
 import { Choices, HelperPage, Lead, Row, SavesItself, useSaver, useWho, type Back } from './common';
 import { PhoneLockWatchSetting } from './PhoneLockWatchSetting';
@@ -45,6 +46,7 @@ export function SetupSettings() {
   const { navigate } = useNav();
   const who = useWho();
   const calls = useOneTapCalls();
+  const widget = useWidgetAdded();
   const { prefs, security, setup } = data;
   const last = setup.lastBackupAt;
   const due = backupDue(data, Date.now());
@@ -62,7 +64,8 @@ export function SetupSettings() {
           path="/setup/opening"
         />
         {isIos() ? <Row lead={<Lead icon={Smartphone} />} name="If the iPhone won’t unlock" sub="Two ways to still reach help" path="/setup/iphone" /> : null}
-        <Row lead={<Lead icon={Eye} />} name={`Without ${who.their} numbers`} sub={shownWords(data)} path="/setup/privacy" />
+        <Row lead={<Lead icon={Eye} />} name={`If ${who.they} ${who.verb('forget', 'forgets')} the numbers`} sub={`Help shows: ${shownWords(data)}`} path="/setup/privacy" />
+        <Row lead={<Lead icon={LayoutGrid} />} name="Home Screen button" sub={widget ? 'On this phone' : 'Opens help in one tap'} path="/setup/widget" />
         <Row lead={<Lead icon={Type} />} name="Words and sound" sub={`${size} words, read aloud ${prefs.readAloud ? 'on' : 'off'}`} path="/setup/words" />
         <Row
           lead={<Lead icon={Bell} />}
@@ -232,7 +235,7 @@ export function SetupIphone() {
         </ol>
         <Notice tone="warn">With the passcode off, anyone holding the iPhone can open the apps you added.</Notice>
       </Card>
-      {lockEnabled ? <Row lead={<Lead icon={Eye} />} name={`Without ${who.their} numbers`} sub={`Help shows: ${shownWords(data)}`} path="/setup/privacy" /> : null}
+      {lockEnabled ? <Row lead={<Lead icon={Eye} />} name={`If ${who.they} ${who.verb('forget', 'forgets')} the numbers`} sub={`Help shows: ${shownWords(data)}`} path="/setup/privacy" /> : null}
       <Card>
         <h2>2. Keep the passcode</h2>
         <p className="h-sub">Apple’s Medical ID shows anyone who finds {who.them} who to ring, without the passcode.</p>
@@ -289,7 +292,7 @@ export function SetupWords() {
         />
         <Switch
           label="Start music by itself"
-          description={`Plays softly after ${who.they} ${who.verb('open', 'opens')} the app`}
+          description={`Plays softly after ${who.they} ${who.verb('open', 'opens')} the app${data.songs.some((s) => s.youtube) ? '. YouTube songs wait for a tap' : ''}`}
           checked={prefs.backgroundMusic}
           onChange={(backgroundMusic) => set({ backgroundMusic })}
         />
@@ -341,7 +344,7 @@ export function SetupBackup() {
         </Big>
       </Card>
       <Row lead={<Lead icon={KeyRound} />} name="Your helper PIN" sub={`Change your ${HELPER_PIN_LENGTH} numbers`} onClick={() => setDialog('pin')} />
-      {chatOn(data) ? <p className="h-note">What’s said in a chat is the one thing that leaves this phone. Chat with Claude, on {who.name}’s pages, says where it goes.</p> : null}
+      {chatOn(data) ? <p className="h-note">What’s said in a chat leaves this phone. Chat with Claude, on {who.name}’s pages, says where it goes.</p> : null}
       <a className="h-link is-last" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">
         Read the privacy policy
       </a>

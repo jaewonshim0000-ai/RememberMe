@@ -87,6 +87,8 @@ The same app again, in `ios/`. Building it needs a Mac, so `.github/workflows/ip
 
 With a Mac and Xcode, run `npm run ios:sync`, then `npx cap open ios`. After changing plugins, run `npm run ios:sync` on any computer and commit `ios/App/CapApp-SPM/Package.swift`.
 
+The app has two plugins of its own, in `ios/App/App`, added in `SceneDelegate.swift`: `HelpWidgetPlugin` fills in the widget (`ios/App/HelpWidget`), and `SongPlayerPlugin` plays songs from YouTube. YouTube refuses an app that doesn't say which one it is, and an iPhone app's own page can't, so that player has a web view to itself. Android doesn't need it. `ios/widget.yaml` puts the widget on the simulator's Home Screen to photograph it.
+
 An iPhone ignores a press held for more than about half a second, so the app makes slow presses count (`src/lib/slowPress.ts`).
 
 What differs from Android: no help from the phone's lock screen and no one-tap calls (Apple allows neither), and no Have a chat.
@@ -96,7 +98,7 @@ What differs from Android: no help from the phone's lock screen and no one-tap c
 Nothing here can be tested without one. Steps 7 to 9 are for Android only, and on an iPhone Call asks first instead of ringing straight away.
 
 1. Set up with a helper PIN, their PIN, and a trusted person whose number you can call.
-2. Family → **Call**: the number pad opens with the number. Then Helper setup → Settings → Reminders and calls → **Call in one tap**, and Call rings straight away. Turn that person on under Settings → Without their numbers → **Choose each thing myself**, lock the phone, and check that Call rings from the lock-screen help too.
+2. Family → **Call**: the number pad opens with the number. Then Helper setup → Settings → Reminders and calls → **Call in one tap**, and Call rings straight away. Turn that person on under Settings → If they forget the numbers → **Choose each thing myself**, lock the phone, and check that Call rings from the lock-screen help too.
 3. Helper setup → Pages → About them → Their own message → **Record it**: allow the microphone, record, then play it back.
 4. Helper setup → Pages → Home → Front door → **Add a photo**: the camera or the gallery opens.
 5. Home → **Read it to me**: the phone speaks.

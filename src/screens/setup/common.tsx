@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronRight, Eye, House, Images, Settings2, Trash2, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, Eye, House, Images, Settings2, Trash2, type LucideIcon } from 'lucide-react';
 import { useNav } from '../../app/nav';
 import { ConfirmDialog, Modal } from '../../components/Modal';
 import { Big, Page, Title } from '../../components/Page';
@@ -329,6 +329,16 @@ export function moved<T>(list: readonly T[], index: number, delta: number): T[] 
   return next;
 }
 
+/** A page with nothing on it yet: what it's for, and an easy one to begin with. The button that adds one goes straight after it. */
+export function NothingYet({ icon, shade, children }: { icon: LucideIcon; shade: Shade; children: ReactNode }) {
+  return (
+    <div className="h-nothing">
+      <Lead icon={icon} shade={shade} />
+      <p>{children}</p>
+    </div>
+  );
+}
+
 export interface Option {
   id: string;
   label: string;
@@ -479,18 +489,29 @@ export function LockedPreviewModal({ source, onClose }: { source: AppData; onClo
   const preview = useMemo(() => buildLockedPreview(source), [source]);
   const [screen, setScreen] = useState<LockedScreenId>('help');
   const who = whoIs(source.profile);
+  const { guardLeaving } = useNav();
+  // The phone's own Back closes this too, instead of leaving the page under it.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    guardLeaving(() => close.current());
+    return () => guardLeaving(null);
+  }, [guardLeaving]);
   return (
     <Modal title={`What ${who.name} sees`} onClose={onClose} full hideTitle>
       <div className="preview-banner">
         <Eye size={22} strokeWidth={2.5} aria-hidden />
-        <span>Without {who.their} numbers</span>
-        <button type="button" className="preview-close" onClick={onClose} data-autofocus>
-          <X size={20} strokeWidth={2.5} aria-hidden />
-          <span>Close</span>
-        </button>
+        <span>
+          What {who.name} sees without {who.their} numbers
+        </span>
       </div>
       <div className="preview-frame">
         <LockedExperience preview={preview} screen={screen} go={setScreen} previewMode />
+      </div>
+      <div className="preview-foot">
+        <Big icon={ArrowLeft} onClick={onClose} data-autofocus>
+          Back to setting up
+        </Big>
       </div>
     </Modal>
   );

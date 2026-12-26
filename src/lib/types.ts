@@ -191,6 +191,8 @@ export interface Song {
   photo: PhotoRef | null;
   /** The song itself: a file the family owns or a recording. Transcript describes the music. */
   audio: AudioRef | null;
+  /** A YouTube video's id, in place of `audio`. It needs the internet, and plays only on the Music page. */
+  youtube?: string;
   /** How it feels to hear it, so the person can ask for something calm or cheerful. */
   moods?: Mood[];
   /** Contacts it belongs with, by id. */
@@ -275,6 +277,8 @@ export interface Prefs {
   reminders?: boolean;
   /** Those notifications name the thing, though anyone can read them on the lock screen. */
   reminderWords?: boolean;
+  /** The Home Screen button says who they are. Missing means only if their name already shows without their numbers. */
+  widgetWho?: boolean;
 }
 
 /** A tool in the app that may help someone settle. Credited by "I feel better now". */
@@ -355,6 +359,8 @@ export interface SetupState {
   wizardStep: number | null;
   /** When the last backup file was produced (ms since epoch). */
   lastBackupAt: number | null;
+  /** The helper put the Getting started list away. */
+  startHidden?: boolean;
 }
 
 export interface AppData {

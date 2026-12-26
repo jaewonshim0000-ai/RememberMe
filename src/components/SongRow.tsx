@@ -1,12 +1,11 @@
-import { Music } from 'lucide-react';
 import type { Song } from '../lib/types';
-import { Photo } from './Photo';
+import { SongArt } from './YouTube';
 
 export function SongRow({ song, title, onClick }: { song: Song; title: string; onClick: () => void }) {
   return (
     <button type="button" className="row" onClick={onClick}>
       <span className="row-art" aria-hidden>
-        {song.photo ? <Photo photo={{ id: song.photo.id, alt: '' }} /> : <Music size={40} strokeWidth={2} />}
+        <SongArt song={song} size={40} strokeWidth={2} />
       </span>
       <span className="row-text">
         <b>{title}</b>

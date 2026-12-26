@@ -89,7 +89,7 @@ export function SetupPrivacy() {
   };
 
   return (
-    <HelperPage title={`What shows without ${who.their} numbers?`} look="question" back={{ words: 'Settings', path: '/setup/settings' }} tab="settings" problem={problem}>
+    <HelperPage title={`If ${who.name} forgets the numbers`} look="question" sub="Help still opens. Choose what it can show." back={{ words: 'Settings', path: '/setup/settings' }} tab="settings" problem={problem}>
       {!data.security.lockEnabled ? (
         <Notice>
           {lockHelpAvailable() && data.security.lockHelp

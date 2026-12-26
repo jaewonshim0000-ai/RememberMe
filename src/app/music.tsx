@@ -30,7 +30,8 @@ export interface Music {
   mood: Mood | null;
   /** Moods that have music. */
   moods: Mood[];
-  playMood(mood: Mood): void;
+  /** False when the only song that suits it is on YouTube, which has just opened on a page of its own. */
+  playMood(mood: Mood): boolean;
   pause(): void;
 }
 
@@ -93,7 +94,7 @@ export function useOptionalMusic(): Music | null {
  */
 export function MusicProvider({ children }: { children: ReactNode }) {
   const { data, mediaUrl } = useStore();
-  const { session } = useNav();
+  const { session, navigate } = useNav();
   const elRef = useRef<HTMLAudioElement | null>(null);
   const silentRef = useRef<string | null>(null);
   /** Which recording the element holds now. */
@@ -103,10 +104,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const errorsRef = useRef(0);
 
   const playable = useMemo(() => data.songs.filter((s): s is PlayableSong => !!s.audio), [data.songs]);
-  const moods = useMemo(() => MOODS.filter((m) => playable.some((s) => s.moods?.includes(m))), [playable]);
+  const moods = useMemo(() => MOODS.filter((m) => data.songs.some((s) => (s.audio || s.youtube) && s.moods?.includes(m))), [data.songs]);
   const [chosenMood, setMood] = useState<Mood | null>(null);
   // A Helper may have changed the songs since: a mood with nothing left to play is dropped.
-  const mood = chosenMood && moods.includes(chosenMood) ? chosenMood : null;
+  const mood = chosenMood && playable.some((s) => s.moods?.includes(chosenMood)) ? chosenMood : null;
   const playlist = useMemo(() => (mood ? playable.filter((s) => s.moods?.includes(mood)) : playable), [playable, mood]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const current = playlist.find((s) => s.id === currentId) ?? playlist[0] ?? null;
@@ -323,9 +324,15 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       const { playable: list, current: now } = latest.current;
       const fits = list.filter((s) => s.moods?.includes(next));
       const song = fits.find((s) => s.id === now?.id) ?? fits[0];
-      if (song) play(song.id, next);
+      if (song) {
+        play(song.id, next);
+        return true;
+      }
+      const video = data.songs.find((s) => s.youtube && s.moods?.includes(next));
+      if (video) navigate(`/music/${video.id}?play=${next}`);
+      return false;
     },
-    [play],
+    [play, navigate, data.songs],
   );
 
   const pause = useCallback(() => {

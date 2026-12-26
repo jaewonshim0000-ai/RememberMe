@@ -14,18 +14,6 @@ appId: com.familiarplace.app
 - takeScreenshot: 01-welcome
 - tapOn: 'Set up for someone'
 - extendedWaitUntil:
-    visible: 'First, choose your helper PIN'
-    timeout: 15000
-- repeat:
-    times: 2
-    commands:
-      - tapOn: '2'
-      - tapOn: '5'
-      - tapOn: '4'
-      - tapOn: '7'
-      - tapOn: '8'
-      - tapOn: '9'
-- extendedWaitUntil:
     visible: 'Who is this phone for\?'
     timeout: 15000
 - tapOn: 'The name they like to be called'
@@ -34,6 +22,14 @@ appId: com.familiarplace.app
 # Puts the keyboard away.
 - tapOn: 'Who is this phone for\?'
 - tapOn: 'Next'
+- extendedWaitUntil:
+    visible: 'Who should Peggy call if they need help\?'
+    timeout: 15000
+- tapOn: 'Skip for now'
+- extendedWaitUntil:
+    visible: 'Where does Peggy live\?'
+    timeout: 15000
+- tapOn: 'Skip for now'
 - extendedWaitUntil:
     visible: 'Choose Peggy.s 4 numbers'
     timeout: 15000
@@ -45,17 +41,33 @@ appId: com.familiarplace.app
       - tapOn: '8'
       - tapOn: '0'
 - extendedWaitUntil:
-    visible: 'Where does Peggy live\?'
+    visible: 'If Peggy forgets the numbers'
     timeout: 15000
-- tapOn: 'Skip for now'
+# Their name may show, so the Home Screen button says who they are.
+- tapOn: 'Peggy'
+# The way back from here was once under the iPhone's clock, out of reach.
+- tapOn: 'See what Peggy sees'
 - extendedWaitUntil:
-    visible: 'Who should Peggy call if they need help\?'
+    visible: 'Back to setting up'
     timeout: 15000
-- tapOn: 'Skip for now'
+- takeScreenshot: 02-preview
+- tapOn: 'Back to setting up'
 - extendedWaitUntil:
-    visible: 'What shows without their numbers\?'
+    visible: 'If Peggy forgets the numbers'
     timeout: 15000
-- tapOn: 'Finish'
+- tapOn: 'Next'
+- extendedWaitUntil:
+    visible: 'Last, choose your own PIN'
+    timeout: 15000
+- repeat:
+    times: 2
+    commands:
+      - tapOn: '2'
+      - tapOn: '5'
+      - tapOn: '4'
+      - tapOn: '7'
+      - tapOn: '8'
+      - tapOn: '9'
 - extendedWaitUntil:
     visible: 'Peggy.s phone is ready'
     timeout: 15000

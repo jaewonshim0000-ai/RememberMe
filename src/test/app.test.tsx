@@ -95,17 +95,18 @@ async function renderFresh(backend: MemoryBackend = new MemoryBackend()) {
   return { user, backend };
 }
 
-/** Runs the first-run wizard: helper PIN, name, their PIN (or none), skip home and contact. */
+/** Runs the first-run wizard: name, skip contact and home, their PIN (or none), helper PIN. */
 async function quickSetup(
   user: ReturnType<typeof userEvent.setup>,
   { pin = '1357', name = 'Ada', offer = false }: { pin?: string | null; name?: string; offer?: boolean } = {},
 ) {
   await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
-  await screen.findByRole('heading', { name: 'First, choose your helper PIN' });
-  await enterPin(user, HELPER_PIN);
-  await enterPin(user, HELPER_PIN);
   await user.type(await screen.findByLabelText('The name they like to be called'), name);
   await user.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('heading', { name: `Who should ${name} call if they need help?` });
+  await user.click(screen.getByRole('button', { name: 'Skip for now' }));
+  await screen.findByRole('heading', { name: `Where does ${name} live?` });
+  await user.click(screen.getByRole('button', { name: 'Skip for now' }));
   await screen.findByRole('heading', { name: `Choose ${name}’s 4 numbers` });
   if (pin) {
     await enterPin(user, pin);
@@ -113,14 +114,13 @@ async function quickSetup(
   } else {
     await user.click(screen.getByRole('button', { name: 'Open without numbers' }));
   }
-  await screen.findByRole('heading', { name: `Where does ${name} live?` });
-  await user.click(screen.getByRole('button', { name: 'Skip for now' }));
-  await screen.findByRole('heading', { name: `Who should ${name} call if they need help?` });
-  await user.click(screen.getByRole('button', { name: pin ? 'Skip for now' : 'Skip and finish' }));
   if (pin) {
-    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
-    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    await screen.findByRole('heading', { name: `If ${name} forgets the numbers` });
+    await user.click(screen.getByRole('button', { name: 'Next' }));
   }
+  await screen.findByRole('heading', { name: 'Last, choose your own PIN' });
+  await enterPin(user, HELPER_PIN);
+  await enterPin(user, HELPER_PIN);
   await screen.findByRole('heading', { name: `${name}’s phone is ready` });
   // Stops at the last page, with what it offers.
   if (offer) return;
@@ -1003,7 +1003,7 @@ describe('setup and consent', () => {
     expect(dialog.querySelector('a[href^="tel:"]')).toBeNull();
     // The preview looks exactly like the locked screen: nothing leads into the app.
     expect(within(dialog).queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Back to setting up' }));
   });
 
   it('adding a person shares nothing about them', async () => {
@@ -1115,15 +1115,13 @@ describe('first run', () => {
   it('resumes at the same step after closing the app', async () => {
     const { user, backend } = await renderFresh();
     await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
-    await enterPin(user, HELPER_PIN);
-    await enterPin(user, HELPER_PIN);
     await user.type(await screen.findByLabelText('The name they like to be called'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
+    await screen.findByRole('heading', { name: 'Who should Ada call if they need help?' });
     cleanup();
     render(<App backend={backend} />);
-    expect(await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' })).toBeInTheDocument();
-    expect(screen.getByText('Step 3 of 6')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Who should Ada call if they need help?' })).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByLabelText('The name they like to be called')).toHaveValue('Ada');
   });
@@ -1131,27 +1129,35 @@ describe('first run', () => {
   it('asks for a number for a named trusted person, and Back then Next never adds them twice', async () => {
     const { user, backend } = await renderFresh();
     await user.click(screen.getByRole('button', { name: 'Set up for someone' }));
-    await enterPin(user, HELPER_PIN);
-    await enterPin(user, HELPER_PIN);
     await user.type(await screen.findByLabelText('The name they like to be called'), 'Ada');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
-    await enterPin(user, '1357');
-    await enterPin(user, '1357');
-    await user.click(await screen.findByRole('button', { name: 'Skip for now' }));
     await user.type(await screen.findByLabelText('Name'), 'Maya');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Add a phone number');
     await user.type(screen.getByLabelText('Phone number'), '07700900123');
+    // What it puts on their phone shows as it's typed.
+    expect(screen.getByText('Call Maya')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
+    await screen.findByRole('heading', { name: 'Where does Ada live?' });
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByLabelText('Name')).toHaveValue('Maya');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByRole('heading', { name: 'What shows without their numbers?' });
+    await screen.findByRole('heading', { name: 'Where does Ada live?' });
+    await user.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await screen.findByRole('heading', { name: 'Choose Ada’s 4 numbers' });
+    await enterPin(user, '1357');
+    await enterPin(user, '1357');
+    await screen.findByRole('heading', { name: 'If Ada forgets the numbers' });
     expect(screen.getByRole('switch', { name: 'Maya' })).toHaveAttribute('aria-checked', 'false');
     await user.click(screen.getByRole('switch', { name: 'Maya' }));
-    await user.click(screen.getByRole('button', { name: 'Finish' }));
+    // The way back from the preview, which was once out of reach.
+    await user.click(screen.getByRole('button', { name: 'See what Ada sees' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Back to setting up' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('heading', { name: 'Last, choose your own PIN' });
+    await enterPin(user, HELPER_PIN);
+    await enterPin(user, HELPER_PIN);
     expect(await screen.findByText('Without their numbers, they can call Maya.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Give the phone to Ada' }));
     await screen.findByRole('heading', { name: TODAY });
@@ -1381,6 +1387,10 @@ describe('backup and restore', () => {
       await quickSetup(user);
       await openHelper(user);
       await openGate(user);
+      // What's done and what isn't, until it's put away. Then it's one thing at a time.
+      expect(await screen.findByRole('heading', { name: 'Getting started' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'A backup, in case the phone is lost' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Hide this list' }));
       expect(await screen.findByText('Everything is on this phone only.')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Settings' }));
       await user.click(screen.getByRole('button', { name: /^Backup and your PIN.*None yet/ }));
@@ -1435,7 +1445,7 @@ describe('real-use presentation', () => {
     await openHelper(user);
     await openGate(user);
     await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    await user.click(screen.getByRole('button', { name: /^Without their numbers/ }));
+    await user.click(screen.getByRole('button', { name: /^If they forget the numbers/ }));
     expect(screen.getByText(/opens without numbers, so this isn’t used now/)).toBeInTheDocument();
   });
 });

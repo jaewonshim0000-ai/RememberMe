@@ -1,4 +1,4 @@
-import type { AppMode, TileId } from './types';
+import type { AppMode, Mood, TileId } from './types';
 
 export type RouteName =
   | 'lock'
@@ -46,6 +46,7 @@ export const SETUP_SECTIONS = [
   'chat',
   'settings',
   'opening',
+  'widget',
   'iphone',
   'privacy',
   'words',
@@ -69,6 +70,8 @@ export interface Route {
   from?: 'help' | 'today';
   /** The page behind a screen's "More" button: everything that doesn't fit on one calm page. */
   more?: true;
+  /** Start this YouTube song straight away, then the others, or the others with the same mood. */
+  play?: Mood | 'all';
   /** How far the helper's look round has got, from 1 (see screens/setup/Tour.tsx). */
   tour?: number;
 }
@@ -91,10 +94,12 @@ export function parseRoute(rawPath: string): Route {
   const parts = pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
   const normalised = '/' + parts.map(encodeURIComponent).join('/') + (queryString ? `?${queryString}` : '');
   const tour = Number(query.get('tour'));
-  const base: Pick<Route, 'path' | 'from' | 'more' | 'tour'> = {
+  const play = query.get('play');
+  const base: Pick<Route, 'path' | 'from' | 'more' | 'play' | 'tour'> = {
     path: normalised,
     from,
     ...(query.has('more') ? { more: true } : {}),
+    ...(play === 'all' || play === 'calm' || play === 'cheerful' ? { play } : {}),
     ...(tour > 0 ? { tour } : {}),
   };
   const [a, b, c, d] = parts;

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The RememberMe house (ic_house_foreground), without the room an app icon keeps round it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="68dp"
+    android:height="68dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <group android:translateX="-27" android:translateY="-27">
+        <path android:fillColor="#FBF8F3" android:pathData="M30.6,50.75 L54,31.25 L77.4,50.75 V76.75 H30.6 Z" />
+        <path android:fillColor="#1B4F9C" android:pathData="M50.1,58.55 H57.9 A2.6,2.6 0 0 1 60.5,61.15 V76.75 H47.5 V61.15 A2.6,2.6 0 0 1 50.1,58.55 Z" />
+        <path android:fillColor="#E8A33D" android:pathData="M48.8,46.85 a5.2,5.2 0 1 0 10.4,0 a5.2,5.2 0 1 0 -10.4,0" />
+    </group>
+</vector>

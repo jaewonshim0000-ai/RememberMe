@@ -161,7 +161,7 @@ export function TextField({
   type?: 'text' | 'tel' | 'time' | 'date' | 'password';
   maxLength?: number;
   autoComplete?: string;
-  inputMode?: 'text' | 'tel' | 'numeric';
+  inputMode?: 'text' | 'tel' | 'numeric' | 'url';
 }) {
   const id = useId();
   const shared = { id, value, placeholder, maxLength, autoComplete, 'aria-describedby': hint ? `${id}-hint` : undefined };

@@ -33,7 +33,7 @@ export function ideasFor(data: AppData, now: Date, remindersOffered: boolean, ma
 
   const quiet = people.find((c) => !c.voice);
   const untagged = people.length ? data.memories.find((m) => !m.people?.length) : undefined;
-  const moodless = data.songs.find((s) => s.audio && !s.moods?.length);
+  const moodless = data.songs.find((s) => (s.audio || s.youtube) && !s.moods?.length);
   const lonely = people.find((c) => !c.about?.length);
   const named = (title: string, otherwise: string) => (title.trim() ? `“${title.trim()}”` : otherwise);
   const later: Array<Idea | false | undefined> = [
