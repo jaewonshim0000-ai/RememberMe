@@ -69,7 +69,7 @@ export function SetupWidget() {
             <ol className="h-how">
               <li>Go to the Home Screen. Press and hold an empty space until the apps wobble.</li>
               <li>
-                Tap <b>Edit</b> at the top, then <b>Add Widget</b>.
+                Tap <b>Edit</b> at the top, then <b>Add Widget</b>. On an older iPhone, tap <b>+</b>.
               </li>
               <li>
                 Search for <b>RememberMe</b> and tap it.

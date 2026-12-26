@@ -1,5 +1,6 @@
 # Adds a song from YouTube and plays it. Runs after smoke.yaml. It needs YouTube
-# to answer, so a problem here leaves pictures but doesn't fail the check.
+# to answer, so a problem here leaves pictures but doesn't fail the check. It asks
+# GitHub's computers to prove they aren't robots, which it doesn't ask of a phone.
 appId: com.familiarplace.app
 ---
 - stopApp
@@ -9,13 +10,10 @@ appId: com.familiarplace.app
 - extendedWaitUntil:
     visible: 'I need help'
     timeout: 30000
-- repeat:
-    times: 1
-    commands:
-      - tapOn: '2'
-      - tapOn: '5'
-      - tapOn: '8'
-      - tapOn: '0'
+- tapOn: '2'
+- tapOn: '5'
+- tapOn: '8'
+- tapOn: '0'
 - extendedWaitUntil:
     visible: '.*, Peggy'
     timeout: 15000
@@ -58,9 +56,6 @@ appId: com.familiarplace.app
     visible: 'Stop the music'
     timeout: 15000
 - takeScreenshot: 32-song-starting
-- extendedWaitUntil:
-    notVisible: 'Never shown: this only waits'
-    timeout: 1000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 33-song-playing

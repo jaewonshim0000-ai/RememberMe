@@ -876,7 +876,7 @@
 }
 .page-helper.welcome h1 {
   /* Never wider than the page, however large the text. */
-  font-size: min(2.75rem, 13.5cqi);
+  font-size: min(2.75rem, 12cqi);
 }
 .page-helper.welcome .big-fill {
   min-height: 4.75rem;

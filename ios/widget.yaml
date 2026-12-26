@@ -5,22 +5,44 @@ appId: com.familiarplace.app
 ---
 - pressKey: Home
 - waitForAnimationToEnd
+# What holding the app's icon offers.
+- longPressOn: 'RememberMe'
+- waitForAnimationToEnd
+- takeScreenshot: 20-icon-menu
+- pressKey: Home
+- waitForAnimationToEnd
 - longPressOn:
     point: 50%,62%
-- tapOn: 'Edit'
-- takeScreenshot: 20-home-edit
-- tapOn: 'Add Widget'
 - waitForAnimationToEnd
-- tapOn: 'Search Widgets'
-- inputText: 'RememberMe'
+- takeScreenshot: 20-wobble
+# A second tap would close the menu again, so none of these are retried.
+- tapOn:
+    text: 'Edit'
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- takeScreenshot: 20-edit-menu
+- tapOn:
+    text: 'Add Widget'
+    retryTapIfNoChange: false
 - waitForAnimationToEnd
 - takeScreenshot: 21-gallery
-- tapOn: 'RememberMe'
+- tapOn:
+    text: 'Search Widgets'
+    retryTapIfNoChange: false
+- inputText: 'RememberMe'
+- waitForAnimationToEnd
+- takeScreenshot: 21-search
+- tapOn:
+    text: 'RememberMe'
+    index: 0
+    retryTapIfNoChange: false
 - waitForAnimationToEnd
 - takeScreenshot: 22-first-size
-- tapOn: '.*Add Widget.*'
+- tapOn:
+    text: '.*Add Widget.*'
+    retryTapIfNoChange: false
 - waitForAnimationToEnd
-- tapOn: 'Done'
+- pressKey: Home
 - waitForAnimationToEnd
 - takeScreenshot: 23-widget
 - tapOn: '.*Tap for help.*'
