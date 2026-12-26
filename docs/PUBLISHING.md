@@ -22,7 +22,7 @@ Both store builds leave out Have a chat. See [below](#have-a-chat-isnt-in-the-st
 ### 1. Set up the account (once)
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/).
-2. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), add an App ID with the bundle ID `com.familiarplace.app`. Leave every capability off.
+2. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), add an App Group, `group.com.familiarplace.app`, then two App IDs: `com.familiarplace.app`, and `com.familiarplace.app.HelpWidget` for the widget. On both, tick **App Groups** and choose that group, and leave every other capability off. Done. Without them the build fails with "Authentication failed" and "No profiles": the key it signs in with can't set these up by itself.
 3. In [App Store Connect](https://appstoreconnect.apple.com) → Apps, add a new app with that bundle ID. Done: it is **RememberMe: Dementia Companion**, Apple ID 6852251389. The name under the icon on the phone stays RememberMe.
 4. In App Store Connect → Users and Access → Integrations → App Store Connect API, create a team key with **Admin** access. Signing in the cloud doesn't work with less. The `.p8` file downloads only once, so keep it somewhere safe, such as a password manager. Anyone with it can act on your developer account.
 5. On GitHub, in the repository's Settings → Secrets and variables → Actions, add four repository secrets:
