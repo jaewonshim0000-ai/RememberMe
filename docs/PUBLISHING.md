@@ -59,8 +59,8 @@ These are filled in on the 1.0 draft, with build 9. A newer build has to be chos
 | Release | By hand, after Apple approves it |
 | Pictures | `store/iphone-*.png`, resized to 1206 × 2622 for the medium iPhone slot. Apple reuses them for the other sizes. |
 | Privacy policy | The public address of PRIVACY.md |
-| App privacy | **Data Not Collected**. Press **Publish** on that page before submitting. |
-| Age rating | 9+. Everything is None or No, except **Health or Wellness Topics**: Yes, for the breathing circle and What helps. |
+| App privacy | Two kinds of data, both collected by YouTube when a song plays from there, never by RememberMe: **Usage Data → Product Interaction** (Apple counts listening and video views) and **Usage Data → Advertising Data** (its adverts). For both: used for App Functionality and Third-Party Advertising, not linked to the user, not used for tracking. The player is YouTube's "privacy-enhanced" one, and the iPhone app keeps none of its cookies. Press **Publish** on that page before submitting. |
+| Age rating | 9+. Everything is None or No, except **Health or Wellness Topics**: Yes, for the breathing circle and What helps, and **Advertising**: Yes, for YouTube's. |
 | Regulated medical device | No |
 | Support address | The README's Support section: `https://github.com/jaewonshim0000-ai/RememberMe#support` |
 | Encryption | Already answered in the app: only Apple's own, for the PINs and the backup file |
@@ -121,7 +121,7 @@ A release build differs from `npm run android:build`: there's no Have a chat, `.
 | App access | All features work without an account. Use the reviewer notes above. |
 | Content rating | Fill in the questionnaire. There's no violence, user-generated sharing, gambling or purchases. |
 | Target audience | 18 and over |
-| Data safety | **No data collected, no data shared.** Everything stays on the phone. Calls and maps are opened only when the person taps them and handled by those apps, and the backup file goes only where the Helper sends it. |
+| Data safety | RememberMe collects nothing. Declare what YouTube's player collects when a Helper adds a song from there: **App interactions**, for App functionality and Advertising or marketing. Calls and maps are opened only when the person taps them and handled by those apps, and the backup file goes only where the Helper sends it. |
 | Health apps | Choose the categories that fit. Keep to what the app does: RememberMe makes no medical claims and doesn't diagnose or treat anything. |
 | Full-screen intent | Declare it, for opening help over the lock screen after wrong PINs. RememberMe isn't an alarm or calling app, so on Android 14 and later the person allows it in the phone's settings. The app already shows an **Allow full-screen help** button for that. |
 
