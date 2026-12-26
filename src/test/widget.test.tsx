@@ -66,7 +66,7 @@ describe('the Home Screen button', () => {
   it('says who they are once a helper switches it on, and forgets when it is off again', async () => {
     const { user } = await open({ youName: false, youPhoto: false });
     await type(user, FAMILY_PIN);
-    await screen.findByText(/, Peggy/);
+    await screen.findByText(/(Good \w+|rest), Peggy/);
     act(() => {
       window.history.pushState(null, '', '#/setup/widget');
       window.dispatchEvent(new PopStateEvent('popstate'));

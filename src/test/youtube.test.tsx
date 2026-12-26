@@ -66,7 +66,7 @@ describe('a song from YouTube', () => {
       for (const d of pin) await user.click(screen.getByRole('button', { name: d }));
     };
     await type(FAMILY_PIN);
-    await screen.findByText(/, Peggy/);
+    await screen.findByText(/(Good \w+|rest), Peggy/);
     act(() => {
       window.history.pushState(null, '', `#${path}`);
       window.dispatchEvent(new PopStateEvent('popstate'));

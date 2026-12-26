@@ -6,6 +6,9 @@ const phone = vi.hoisted(() => ({ native: true, grant: true, exact: true, set: v
 vi.mock('../lib/native', () => ({ isNative: () => phone.native, isAndroid: () => phone.native, isIos: () => false }));
 vi.mock('@capacitor/core', () => ({
   registerPlugin: () => ({
+    // The Home Screen button, which isn't tested here (widget.test.tsx).
+    show: () => Promise.resolve(),
+    addListener: () => Promise.resolve({ remove: () => Promise.resolve() }),
     set: (options: { enabled: boolean }) => {
       phone.set(options);
       return Promise.resolve({ enabled: options.enabled && phone.grant });

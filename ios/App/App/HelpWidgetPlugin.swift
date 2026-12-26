@@ -5,7 +5,7 @@ import WidgetKit
 class HelpWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "HelpWidgetPlugin"
     let jsName = "HelpWidget"
-    let pluginMethods = [
+    let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
     ]
