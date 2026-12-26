@@ -72,6 +72,13 @@ jobs:
           tap_through() { maestro/bin/maestro --device "$PHONE" test ios/smoke.yaml; }
           tap_through || { echo 'Trying once more, in case the simulator was still busy'; sleep 30; tap_through; }
 
+      # The app and its widget share a folder. Setup allowed Peggy's name, so it must be there.
+      - name: Check the widget is told who they are
+        run: |
+          shared=$(xcrun simctl get_app_container "$PHONE" com.familiarplace.app group.com.familiarplace.app)
+          ls -l "$shared"
+          [ "$(cat "$shared/name.txt")" = Peggy ]
+
       # Mostly for the pictures: these two lean on Apple's Home Screen and on YouTube.
       - name: Try the widget, and a song from YouTube
         continue-on-error: true
@@ -79,8 +86,11 @@ jobs:
           MAESTRO_CLI_NO_ANALYTICS: 1
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
         run: |
+          try() { maestro/bin/maestro --device "$PHONE" test "ios/$1.yaml"; }
           failed=0
-          for flow in song widget; do maestro/bin/maestro --device "$PHONE" test "ios/$flow.yaml" || failed=1; done
+          try song || failed=1
+          # A slow simulator sometimes lets the icon's menu close again.
+          try widget || try widget || try widget || failed=1
           exit $failed
 
       - uses: actions/upload-artifact@v7

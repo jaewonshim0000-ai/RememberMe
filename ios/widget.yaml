@@ -6,15 +6,9 @@ appId: com.familiarplace.app
 - pressKey: Home
 - waitForAnimationToEnd
 # Holding the app's icon offers its widget: the app itself, small, then wide.
-# A busy simulator sometimes misses the press, so it's held again until the menu shows.
-- repeat:
-    while:
-      notVisible: 'Edit Home Screen'
-    times: 5
-    commands:
-      - longPressOn: 'RememberMe'
-      - waitForAnimationToEnd:
-          timeout: 3000
+- longPressOn: 'RememberMe'
+- waitForAnimationToEnd:
+    timeout: 2000
 - takeScreenshot: 20-icon-menu
 - tapOn:
     point: 46%,32%
