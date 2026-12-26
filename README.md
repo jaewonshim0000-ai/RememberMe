@@ -89,6 +89,10 @@ On Enjoy there's an **I feel better now** button. Each tap quietly records which
 
 Full instructions for running, testing, building the phone apps and setting up Have a chat are in **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. Publishing them is in **[docs/PUBLISHING.md](docs/PUBLISHING.md)**.
 
+## Support
+
+For help with RememberMe, or to report a problem, write to rememberme.companion.help@gmail.com. Say what you tapped and what happened, and leave out private details about the person you care for. We can't see anything that's on the phone.
+
 ## Built with
 
 React and TypeScript, packaged for Android and iPhone with Capacitor, with native Java for Android's lock-screen help. Data lives in the phone's own storage, and PINs and backups are protected with the Web Crypto API. Have a chat runs through a small Node server that holds the Claude API key, so the key never ships in the app.

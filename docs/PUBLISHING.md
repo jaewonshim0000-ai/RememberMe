@@ -13,8 +13,8 @@ Both store builds leave out Have a chat. See [below](#have-a-chat-isnt-in-the-st
 
 ## Before either store
 
-- [ ] Fill in `[developer name]` and `[contact email]` in [PRIVACY.md](../PRIVACY.md). Then get it onto the `main` branch: the app links to it there (`PRIVACY_POLICY_URL` in `src/screens/setup/SetupSettings.tsx`), and both stores ask for its address. If the repository is renamed or made private, host the policy somewhere public and update that address.
-- [ ] Decide the app's ID. `com.familiarplace.app` can never change once uploaded. To change it, edit `appId` in `capacitor.config.ts`, `applicationId` in `android/app/build.gradle`, `PRODUCT_BUNDLE_IDENTIFIER` (twice) in `ios/App/App.xcodeproj/project.pbxproj`, and `appId` in `ios/smoke.yaml`.
+- [x] Fill in the name and contact address in [PRIVACY.md](../PRIVACY.md), and the same address under Support in the [README](../README.md). Both must be on the `main` branch: the app links to the policy there (`PRIVACY_POLICY_URL` in `src/screens/setup/SetupSettings.tsx`), and the stores ask for both addresses. If the repository is renamed or made private, host the policy somewhere public and update that address.
+- [x] Decide the app's ID: `com.familiarplace.app`. It can never change once a build is uploaded. To change it before that, edit `appId` in `capacitor.config.ts`, `applicationId` in `android/app/build.gradle`, `PRODUCT_BUNDLE_IDENTIFIER` (twice) in `ios/App/App.xcodeproj/project.pbxproj`, and `appId` in `ios/smoke.yaml`.
 - [ ] Try it on a real phone: "Check on a real phone" in DEVELOPING.md, without the chat step.
 
 ## App Store
@@ -23,7 +23,7 @@ Both store builds leave out Have a chat. See [below](#have-a-chat-isnt-in-the-st
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/).
 2. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), add an App ID with the bundle ID `com.familiarplace.app`. Leave every capability off.
-3. In [App Store Connect](https://appstoreconnect.apple.com) → Apps, add a new app with that bundle ID. App names must be unique across the App Store, so have a second choice ready, such as "RememberMe: Memory Companion". The name under the icon on the phone stays RememberMe either way.
+3. In [App Store Connect](https://appstoreconnect.apple.com) → Apps, add a new app with that bundle ID. Done: it is **RememberMe: Dementia Companion**, Apple ID 6852251389. The name under the icon on the phone stays RememberMe.
 4. In App Store Connect → Users and Access → Integrations → App Store Connect API, create a team key with **Admin** access. Signing in the cloud doesn't work with less. The `.p8` file downloads only once, so keep it somewhere safe, such as a password manager. Anyone with it can act on your developer account.
 5. On GitHub, in the repository's Settings → Secrets and variables → Actions, add four repository secrets:
 
@@ -36,7 +36,9 @@ Both store builds leave out Have a chat. See [below](#have-a-chat-isnt-in-the-st
 
 ### 2. Build and send it
 
-On GitHub: Actions → **iPhone app** → **Run workflow**, on `main`. It runs the tests, builds the app, taps through it in a simulator, then signs it and sends it to App Store Connect. The **Run workflow** button appears once `.github/workflows/iphone.yml` is on `main`.
+On GitHub: Actions → **iPhone app** → **Run workflow**, on `main`. It runs the tests, builds the app, taps through it in a simulator, then signs it and sends it to App Store Connect. The **Run workflow** button appears once `.github/workflows/iphone.yml` is on `main`. To build another branch, use `gh workflow run iphone.yml --ref gentler-days`.
+
+Add the four secrets before starting a run: GitHub reads them when it starts. If a run fails with "not acquired by Runner", no Mac was free, so choose **Re-run failed jobs**.
 
 Every push to `main` or `gentler-days` does the same without the last step, and leaves screenshots of the real iPhone app on the run's page. Build numbers go up by themselves. For a new version, raise `MARKETING_VERSION` (twice) in `project.pbxproj`.
 
@@ -48,21 +50,26 @@ The build appears in App Store Connect → TestFlight after a few minutes. Add y
 
 ### 4. Submit it
 
+These are filled in on the 1.0 draft, with build 9. A newer build has to be chosen there by hand.
+
 | Section | Answer |
 | --- | --- |
-| Category | Health & Fitness, or Lifestyle. Medical gets stricter checks, and RememberMe makes no medical claims. |
+| Category | Health & Fitness, then Lifestyle. Medical gets stricter checks, and RememberMe makes no medical claims. |
+| Price and countries | Free, everywhere except mainland China, which asks for a security assessment and an AI declaration. Not offered on Macs or Apple Vision Pro, where it hasn't been tried. |
+| Release | By hand, after Apple approves it |
+| Pictures | `store/iphone-*.png`, resized to 1206 × 2622 for the medium iPhone slot. Apple reuses them for the other sizes. |
 | Privacy policy | The public address of PRIVACY.md |
-| App privacy | **Data Not Collected** |
-| Age rating | Fill in the questionnaire. Nothing in the app is unsuitable. |
+| App privacy | **Data Not Collected**. Press **Publish** on that page before submitting. |
+| Age rating | 9+. Everything is None or No, except **Health or Wellness Topics**: Yes, for the breathing circle and What helps. |
 | Regulated medical device | No |
-| Support address | A page people can reach you on, such as the repository's Issues page |
+| Support address | The README's Support section: `https://github.com/jaewonshim0000-ai/RememberMe#support` |
 | Encryption | Already answered in the app: only Apple's own, for the PINs and the backup file |
 | Sign-in for review | Not needed. Give the notes below. |
 | EU trader status | Yours to answer, if you sell in the EU |
 
 **Notes for the reviewer**
 
-> No account is needed. Tap "Set up for someone" and choose any 6-number helper PIN, a name, and any 4 numbers to open the app. Every other step can be skipped. At the end, "Show me around" gives a short tour of the helper's pages. To return to them later, go to Today → You → For my helper and type the helper PIN. Everything is stored on the phone. RememberMe makes no medical claims and doesn't diagnose or treat anything.
+> No account is needed. Tap "Set up for someone", then enter: helper PIN 254789 (twice), name Peggy, and the 4 numbers 2580 (twice). Every other step can be skipped. At the end, "Show me around" gives a short tour of the helper's pages. To return to them later, go to Today → You → For my helper and type the helper PIN. Everything is stored on the phone. RememberMe makes no medical claims and doesn't diagnose or treat anything.
 
 ### What the iPhone app doesn't have
 
@@ -128,11 +135,13 @@ Things reviewers look at closely:
 
 Avoid words like "treats", "improves memory" or "clinically proven". The App Store listing shouldn't mention Android.
 
-**Subtitle (App Store, up to 30 characters):** A gentle phone companion
+**Subtitle (App Store, up to 30 characters):** Family, memories, daily help
 
 **Short description (Play, up to 80):** A calm companion for people living with dementia, set up by someone they trust.
 
-**Keywords (App Store, up to 100):** dementia,alzheimer,carer,caregiver,family,routine,reminders,photos,calm,elderly,help,day,planner
+**Keywords (App Store, up to 100):** alzheimer,carer,caregiver,routine,reminders,photos,calm,elderly,senior,music,planner,voice,simple
+
+Apple already searches the name and subtitle, so their words aren't repeated here.
 
 **Description**
 
@@ -141,7 +150,7 @@ Avoid words like "treats", "improves memory" or "clinically proven". The App Sto
 > It's made for people living with dementia, and set up together with someone they trust.
 >
 > HELP THAT'S STILL THERE
-> If the PIN won't come back, RememberMe never locks them out. Four clear choices appear: Home, Family, You and My day. Each shows only what you chose to share.
+> If their RememberMe numbers won't come back, the app never locks them out. Four clear choices appear: Home, Family, You and My day. Each shows only what you chose to share.
 >
 > A CALM DAY
 > • Today: the day, the time and the one thing that comes next

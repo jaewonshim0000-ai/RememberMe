@@ -1,8 +1,8 @@
 # RememberMe privacy policy
 
-_Last updated: 23 December 2026_
+_Last updated: 25 December 2026_
 
-RememberMe is a phone app for people living with dementia, set up together with someone they trust (their Helper). It is made by [developer name]. This policy covers the RememberMe apps published on Apple's App Store and Google Play.
+RememberMe is a phone app for people living with dementia, set up together with someone they trust (their Helper). It is made by Juhee Lee. This policy covers the RememberMe apps published on Apple's App Store and Google Play.
 
 ## The short version
 
@@ -65,4 +65,4 @@ If this policy changes, the new version will be posted here with a new date. If 
 
 ## Contact
 
-Questions about privacy: [contact email]
+Questions about privacy: rememberme.companion.help@gmail.com
