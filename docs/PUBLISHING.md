@@ -61,6 +61,7 @@ These are filled in on the 1.0 draft, with build 9. A newer build has to be chos
 | Privacy policy | The public address of PRIVACY.md |
 | App privacy | Two kinds of data, both collected by YouTube when a song plays from there, never by RememberMe: **Usage Data → Product Interaction** (Apple counts listening and video views) and **Usage Data → Advertising Data** (its adverts). For both: used for App Functionality and Third-Party Advertising, not linked to the user, not used for tracking. The player is YouTube's "privacy-enhanced" one, and the iPhone app keeps none of its cookies. Press **Publish** on that page before submitting. |
 | Age rating | 9+. Everything is None or No, except **Health or Wellness Topics**: Yes, for the breathing circle and What helps, and **Advertising**: Yes, for YouTube's. |
+| Content rights (App Information) | Yes, it shows third-party content, and you have the rights: YouTube's songs play in YouTube's own player. Apple won't take the app without this answer. |
 | Regulated medical device | No |
 | Support address | The README's Support section: `https://github.com/jaewonshim0000-ai/RememberMe#support` |
 | Encryption | Already answered in the app: only Apple's own, for the PINs and the backup file |
